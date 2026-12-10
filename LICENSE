@@ -1,0 +1,108 @@
+瑞克科技非商业源码许可 1.0
+Rick Technology Noncommercial Source-Available License 1.0
+
+Copyright © 2026 zzydd
+原项目 / Original project: https://github.com/zzydd/Rick-Technology-Mod
+
+中文
+----
+
+1. 适用范围与生效
+
+本许可自项目权利人首次正式公布之日起生效。除对应版本明确另有许可说明外，适用于此前和此后由项目正式发布的瑞克科技（Rick Technology）主模组及官方附属模组（包括 Beyond the Curve），以及相应的项目源码、资源和文档。本许可适用于权利人有权授权的部分。既有单独授权按原约定执行。未明确授予的权利由相应权利人保留。
+
+2. 默认允许的非商业用途
+
+在遵守本许可的前提下，任何人均可免费下载、安装和游玩官方模组，运营非商业服务器，查看源码和提交贡献，以及创建、修改和发布符合第 4 条的 Fork 或附属模组。个人可以为自己的非商业用途私下修改和使用，无需公开源码。免费服务器接受纯自愿、无回报、仅用于分摊该服务器实际运营成本的捐赠，属于允许的用途。
+
+可以制作和分享非商业介绍、试玩、教程及宣传视频或直播，注明原项目、作者和来源链接。创作者未安排且未从中获益的平台自动广告，不影响本项许可。展示修改版或附属模组时还须遵守第 4 条。
+
+非商业整合包可以在安装清单中引用 Modrinth 上的官方原版文件，使用户从官方来源下载，并注明项目来源。仅作此类引用的整合包无需整体采用本许可。未经单独授权，不得将官方原版 JAR 随整合包重新分发、镜像或重新上传。
+
+3. 商业使用
+
+未经权利人单独书面授权，不得销售模组、修改版或附属模组，不得提供付费下载或付费访问，不得在商业性质的服务器上使用，也不得借助模组、修改版或附属模组直接或间接获利。带有创作者安排的商业广告、商业赞助或让创作者获得收益的视频和直播，需要单独书面授权。捐赠如与入服资格、优先队列、道具、会员或其他回报挂钩，不适用第 2 条的捐赠许可。
+
+4. 修改版、附属模组与公开源码
+
+本条适用于 Fork、修改版和专为瑞克科技开发、依赖或调用本项目公开 API 的附属与扩展，包括独立编写代码与素材的附属。依据本许可开发并对外提供这些版本时，须按本许可提供适用的代码及资源。
+
+个人非商业自用可以保持私有。向个人或公众提供、分享、分发、宣传、演示，或者部署供他人使用时，无论是否收费、是否提供 JAR 下载、是否为私聊、封闭群组或其他非公开渠道，都须事先或同时公开与实际版本对应的完整可修改源码、构建文件及必要说明，并向接收者或观众提供可访问的版本及源码链接。不得将闭源修改版或闭源附属以任何上述方式提供给他人。依法不能公开的第三方内容应按该内容原有许可处理，不得借本许可进行分发。
+
+只向 zzydd 或其指定维护者私下提供漏洞报告、必要复现文件和修复补丁，用于报告、排查或修复问题，不触发公开源码要求。这项例外只涉及履行该目的所需的材料和接收者。
+
+5. 署名与第三方权利
+
+分发或发布相关版本时，应保留项目名称、作者 zzydd、原项目链接和适用的版权声明及许可文本。修改版和附属模组应注明修改者或附属作者及相关改动，清楚标明其非官方性质。视频及直播中的署名、来源和适用的源码链接可放在简介或其他易于找到的位置。不得加入恶意代码、隐蔽采集数据或冒充官方发布。
+
+瑞克科技是非官方同人项目。Minecraft、《瑞克与莫蒂》及相关第三方内容的著作权、商标或其他权利归各自权利人。本许可不授予这些第三方的权利，也不表示其赞助、认可或关联。
+
+6. 贡献与单独授权
+
+贡献者保留其原创贡献的版权。贡献者接受项目贡献条款后，授予 zzydd 非独占、全球、免版税的许可，将该贡献纳入项目、按本许可发布，并就该贡献向第三方提供单独许可，包括商业许可或为此必要的再许可。贡献者须有权授予这些权限。既有贡献适用原有约定，超出原授权范围的使用须获得相应权利人另行许可。
+
+商业用途或其他默认许可未覆盖的用途，可事先申请书面授权。单独授权仅适用于获准的对象、版本和用途，以书面回复约定为准。获准者仍须遵守适用法律和第三方权利。
+
+7. 责任、终止与权利保留
+
+在适用法律允许的范围内，本项目按现状提供，权利人不作明示或默示保证。使用、无法使用或第三方修改引起的存档损坏、数据丢失、服务中断及其他损失，由使用者或依法应承担责任的一方承担。修改者和分发者对其自身行为负责。违反本许可时，应停止违规使用或分发并纠正违规。权利人保留依法终止授权及追究责任的权利。本许可不限制依法不得排除的权利或责任。个别条款无效时，其余条款在依法可执行的范围内继续有效。
+
+8. 联系方式
+
+个案授权申请、私下漏洞报告和普通反馈可通过以下渠道联系。涉及未公开漏洞时，请使用私信或邮件。
+邮箱：zzydd6699@qq.com
+QQ：1918735084
+Bilibili：https://space.bilibili.com/543085311
+
+
+English
+-------
+
+The Chinese text governs if the two language versions differ.
+
+1. Scope and effective date
+
+This license takes effect when the project rights holder first officially publishes it. Unless a release expressly states otherwise, it applies to past and future official releases of Rick Technology and its official add-ons, including Beyond the Curve, and to the corresponding project source, assets, and documentation. It covers only material that the relevant rights holder has authority to license. Existing separate permissions continue under their own terms. All rights not expressly granted are reserved by their respective holders.
+
+2. Permitted noncommercial uses
+
+Subject to this license, anyone may download, install, and play the official mod for free and for noncommercial purposes, operate noncommercial servers, inspect the source, contribute to the project, and create, modify, or release forks and add-ons complying with section 4. Individuals may privately modify and use the mod for their own noncommercial purposes without publishing source code. A free server may accept entirely voluntary donations that provide no benefit in return and only share its actual operating costs.
+
+Noncommercial introductions, gameplay showcases, tutorials, promotional videos, and streams may be made and shared with credit to the original project and author and a link to the source project. Ads automatically placed by a platform do not affect this permission when the creator neither arranges nor benefits from them. Showcases of modified versions or add-ons must also satisfy section 4.
+
+A noncommercial modpack may reference the official, unmodified Modrinth file in its installation manifest so that users download it from that source, with attribution to the project. A modpack that merely references the official mod does not have to adopt this license as a whole. Bundling and redistributing the official, unmodified JAR, mirroring it, or reuploading it requires separate permission.
+
+3. Commercial use
+
+Separate written permission is required to sell the mod, modified versions, or add-ons, provide paid downloads or access, use them on a commercial server, or otherwise derive direct or indirect commercial benefit from them. Videos or streams with commercial ads arranged by the creator, commercial sponsorship, or revenue for the creator require separate written permission. Donations tied to admission, queue priority, items, membership, or another benefit fall outside the donation permission in section 2.
+
+4. Modified versions, add-ons, and public source
+
+This section applies to forks, modified versions, and extensions or add-ons developed specifically for Rick Technology, dependent on it, or calling its public API, including independently written add-ons with their own code and assets. When you develop and make these versions available to others under this license, the applicable code and assets must be offered under this same license.
+
+Personal noncommercial use may stay private. Before or at the time you provide, share, distribute, promote, demonstrate, or deploy a modified version or add-on for anyone else, you must publicly make available its complete, modifiable source code, build files, and necessary instructions for the exact version in use. Give the recipients or audience a usable version and source link. This applies whether or not you charge a fee or supply a JAR and whether the activity is public, by direct message, in a closed group, or through another private channel. You may not make a closed-source modified version or add-on available to others in any of these ways. Third-party material that cannot lawfully be made public remains subject to its own license and may not be distributed under this license.
+
+Privately sending a vulnerability report, necessary reproduction files, or a repair patch only to zzydd or a designated maintainer for reporting, investigation, or repair does not trigger the public-source obligation. This exception covers only the material and recipients necessary for that purpose.
+
+5. Attribution and third-party rights
+
+When distributing or releasing a covered version, retain the project name, credit to zzydd, original project link, applicable copyright notices, and license text. Modified versions and add-ons must identify their authors and changes and clearly state their unofficial status. For a video or stream, place credits, the original project link, and any required source link in its description or another easily found location. Do not add malicious code, covertly collect data, or present a third-party version as an official release.
+
+Rick Technology is an unofficial fan project. Minecraft, Rick and Morty, and related third-party material, trademarks, and other rights belong to their respective holders. This license grants none of those third-party rights and implies no sponsorship, approval, or affiliation.
+
+6. Contributions and separate permission
+
+Contributors retain copyright in their original contributions. By accepting the project contribution terms, a contributor grants zzydd a nonexclusive, worldwide, royalty-free license to incorporate the contribution, release it under this license, and grant separate permissions for that contribution to third parties, including commercial permissions and any sublicenses necessary for those permissions. Contributors must have authority to grant these rights. Existing contributions remain subject to the original permissions. Uses outside those permissions require separate authorization from the relevant rights holder.
+
+Commercial purposes and other uses outside the default grant may be submitted for prior written permission. A separate permission applies only to the approved recipient, version, and use as set out in the written response. The recipient remains responsible for complying with applicable law and third-party rights.
+
+7. Responsibility, termination, and reservation of rights
+
+To the extent permitted by applicable law, the project is provided as is without express or implied warranties. Users or any party legally responsible bear losses from use, inability to use, or third-party modifications, including damaged saves, lost data, and service interruption. Modifiers and distributors remain responsible for their own acts. A party violating this license must stop the noncompliant use or distribution and remedy the violation. Rights holders reserve their lawful remedies, including termination. This license does not exclude rights or liability that cannot lawfully be excluded. If a provision is held unenforceable, the remaining provisions continue to the extent permitted by law.
+
+8. Contact
+
+Use any of the following channels for permission requests, private vulnerability reports, or general feedback. Use direct messages or email for nonpublic vulnerabilities.
+Email: zzydd6699@qq.com
+QQ: 1918735084
+Bilibili: https://space.bilibili.com/543085311
