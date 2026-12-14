@@ -1,5 +1,9 @@
 # Rick Technology Next
 
+[查看本体更新日志（原文）](瑞克科技—本体更新日志.txt)
+
+**2026 年 12 月 14 日 · 1.0.3 同版更新**　收藏和历史可查看坐标快照，收藏支持拖动排序，面板可切换经典与液态玻璃外观。改进传送门渲染和出口空间检查，修复快照空白及着色器导入导致的单人登录中断。客户端和服务端请同步更新，BTC 0.0.2beta7 为可选联动。
+
 [English](README.md) · [下载](../../releases) · [配套主附属](https://github.com/hato521/rick-technology-next-addon)
 
 ![实机捕获的完整绿门](cover.png)
