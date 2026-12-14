@@ -1,5 +1,9 @@
 # Rick Technology Next
 
+**December 14, 2026 · 1.0.3** — Waypoint previews now appear in favorites and history. Drag to reorder saved destinations, or switch between the classic and glass panels. This revision improves portal rendering and exit checks, and fixes blank previews and a shader import failure that could interrupt single-player login.
+
+Use matching December 14 builds on the client and server. BTC 0.0.2beta7 is optional.
+
 [简体中文](README.zh-CN.md) · [Downloads](../../releases) · [Companion add-on](https://github.com/hato521/rick-technology-next-addon)
 
 ![A complete green portal captured in Minecraft](cover.png)
