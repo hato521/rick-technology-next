@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:fools_rush_in",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:green_portal_reagent"},
+    "title": {
+      "translate": "advancements.rick_technology.season_9_episode_6.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.season_9_episode_6.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

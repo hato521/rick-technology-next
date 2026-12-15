@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {"item": "rick_technology:raw_aether"},
+  "result": "rick_technology:aether_crystal",
+  "experience": 6.0,
+  "cookingtime": 400
+}

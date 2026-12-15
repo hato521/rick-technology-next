@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["CDC", "BAB", "EDE"],
+  "key": {
+    "A": {"item": "rick_technology:portal_core"},
+    "B": {"item": "rick_technology:energy_converter"},
+    "C": {"item": "minecraft:diamond"},
+    "D": {"item": "minecraft:quartz"},
+    "E": {"item": "minecraft:glass"}
+  },
+  "result": {"item": "rick_technology:blue_portal_gun", "count": 1}
+}

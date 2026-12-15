@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:master_dimensions",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:green_portal_icon"},
+    "title": {
+      "translate": "advancements.rick_technology.interdimensional_teleportation.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.interdimensional_teleportation.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

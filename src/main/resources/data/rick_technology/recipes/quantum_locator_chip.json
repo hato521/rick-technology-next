@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["DBD", "CAC", "EBE"],
+  "key": {
+    "A": {"item": "minecraft:nether_star"},
+    "B": {"item": "minecraft:diamond"},
+    "C": {"item": "minecraft:ender_eye"},
+    "D": {"item": "rick_technology:aether"},
+    "E": {"item": "minecraft:recovery_compass"}
+  },
+  "result": {"item": "rick_technology:quantum_locator_chip", "count": 1}
+}

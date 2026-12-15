@@ -1,0 +1,18 @@
+{
+  "vertex": "rick_technology:gun_core", "fragment": "rick_technology:gun_core",
+  "blend": {"func":"add","srcrgb":"srcalpha","dstrgb":"1-srcalpha"},
+  "attributes": ["Position","UV0","Color","Normal"],
+  "samplers": [{"name":"Sampler0"}],
+  "uniforms": [
+    {"name":"ModelViewMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"Part","type":"int","count":1,"values":[0]},
+    {"name":"Gold","type":"float","count":1,"values":[0]},
+    {"name":"Strength","type":"float","count":1,"values":[1]},
+    {"name":"Light","type":"float","count":1,"values":[1]},
+    {"name":"Time","type":"float","count":1,"values":[0]},
+    {"name":"FoldCycle","type":"float","count":1,"values":[0]},
+    {"name":"Ages","type":"float","count":9,"values":[0,0,0,0,0,0,0,0,0]},
+    {"name":"Seeds","type":"float","count":9,"values":[1,2,3,4,5,6,7,8,9]}
+  ]
+}

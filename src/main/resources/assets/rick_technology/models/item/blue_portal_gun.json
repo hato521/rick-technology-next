@@ -1,0 +1,28 @@
+{
+  "loader": "forge:obj",
+  "model": "rick_technology:models/item/prototype_portal_gun.obj",
+  "automatic_culling": false,
+  "shade_quads": true,
+  "flip_v": true,
+  "emissive_ambient": true,
+  "gui_light": "front",
+  "textures": {
+    "frame": "rick_technology:item/prototype_frame",
+    "dark": "rick_technology:item/prototype_dark",
+    "chamber": "rick_technology:item/prototype_chamber",
+    "glow": "rick_technology:item/prototype_glow",
+    "mechanism": "rick_technology:item/prototype_mechanism",
+    "cable": "rick_technology:item/prototype_cable",
+    "indicator": "rick_technology:item/prototype_indicator",
+    "particle": "rick_technology:item/prototype_frame"
+  },
+  "display": {
+    "gui": {"rotation": [12, 18, -8], "translation": [0, 0, 0], "scale": [0.45, 0.45, 0.45]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 2.2, 0], "scale": [0.27, 0.27, 0.27]},
+    "fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.42, 0.42, 0.42]},
+    "thirdperson_righthand": {"rotation": [0, -90, -18], "translation": [0, 2.3, -1.2], "scale": [0.50, 0.50, 0.50]},
+    "thirdperson_lefthand": {"rotation": [0, 90, 18], "translation": [0, 2.3, -1.2], "scale": [0.50, 0.50, 0.50]},
+    "firstperson_righthand": {"rotation": [0, -90, 16], "translation": [1.0, 2.2, 1.1], "scale": [0.475, 0.475, 0.475]},
+    "firstperson_lefthand": {"rotation": [0, 90, -16], "translation": [1.0, 2.2, 1.1], "scale": [0.475, 0.475, 0.475]}
+  }
+}

@@ -23,11 +23,25 @@ Rick Technology Next is an independent, noncommercial fork of [Rick Technology b
 
 ## Requirements
 
-Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install the same 1.0.3 fork build on the client and dedicated server. The companion add-on is optional. The existing BTC 0.0.2beta5 release targets base version 1.0.2beta4.
+Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install the same 1.0.3 fork build on the client and dedicated server. The companion add-on is optional. Use BTC 0.0.2beta7 if you need the optional integration.
 
 This fork retains the existing mod ID for world compatibility. Install only one Rick Technology base JAR in each instance.
 
 [License](LICENSE) · [Original project](https://github.com/zzydd/Rick-Technology-Mod)
+
+## Building from source
+
+The [source tree](src/main) contains the final 1.0.3 code for Minecraft 1.20.1 Forge, including the 48 × 48 pixel portal mode. The [December 14 release](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.3) predates this rendering update. Keep client and server builds matched.
+
+Use JDK 17 and Python 3.10 or later. The base and [companion add-on](https://github.com/hato521/rick-technology-next-addon) share a Forge toolchain.
+
+1. Check out the companion under `toolchain/addon/rick-technology-next-addon`. Prepare an installed Forge 47.4.0 server under `toolchain/forge-server` for its patched libraries.
+2. Follow the companion's build instructions with the published 1.0.3 base JAR to prepare the mappings and dependencies.
+3. Run the following command from the base repository with the path to the prepared companion checkout. The result goes into `dist/`.
+
+```sh
+python -X utf8 build.py --addon /path/to/toolchain/addon/rick-technology-next-addon
+```
 
 ## Bug reports
 

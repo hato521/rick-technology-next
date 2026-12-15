@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["AC", "DB"],
+  "key": {
+    "A": {"item": "rick_technology:sub_aether"},
+    "B": {"item": "rick_technology:green_portal_reagent"},
+    "C": {"item": "minecraft:emerald"},
+    "D": {"item": "minecraft:gold_ingot"}
+  },
+  "result": {"item": "rick_technology:yellow_portal_reagent", "count": 1}
+}

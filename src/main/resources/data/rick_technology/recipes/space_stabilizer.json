@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["EAE", "DCD", "BAB"],
+  "key": {
+    "A": {"item": "minecraft:netherite_ingot"},
+    "B": {"item": "minecraft:crying_obsidian"},
+    "C": {"item": "rick_technology:quantum_locator_chip"},
+    "D": {"item": "minecraft:beacon"},
+    "E": {"item": "rick_technology:aether"}
+  },
+  "result": {"item": "rick_technology:space_stabilizer", "count": 1}
+}

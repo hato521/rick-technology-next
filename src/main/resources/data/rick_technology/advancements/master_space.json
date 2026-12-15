@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:teleportation_basics",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:blue_portal_gun"},
+    "title": {
+      "translate": "advancements.rick_technology.master_space.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.master_space.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

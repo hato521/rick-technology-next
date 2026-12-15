@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "model": "rick_technology:models/item/portal_gun/green_icon.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "emissive_ambient": true,
+  "textures": {
+    "finish": "rick_technology:item/portal_gun/finish",
+    "particle": "rick_technology:item/portal_gun/finish"
+  }
+}

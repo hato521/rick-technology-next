@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CFC", "BEB", "ADA"],
+  "key": {
+    "A": {"item": "rick_technology:aether"},
+    "B": {"item": "minecraft:ender_eye"},
+    "C": {"item": "minecraft:crying_obsidian"},
+    "D": {"item": "minecraft:warped_stem"},
+    "E": {"item": "rick_technology:sub_aether_crystal"},
+    "F": {"item": "minecraft:netherite_ingot"}
+  },
+  "result": {"item": "rick_technology:sub_aether", "count": 1}
+}

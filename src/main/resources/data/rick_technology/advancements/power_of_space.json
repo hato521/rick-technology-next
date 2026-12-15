@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:power_of_aether",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:space_stabilizer"},
+    "title": {
+      "translate": "advancements.rick_technology.power_of_space.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.power_of_space.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

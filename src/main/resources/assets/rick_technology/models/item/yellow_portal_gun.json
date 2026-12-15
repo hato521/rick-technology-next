@@ -1,0 +1,134 @@
+{
+  "loader": "forge:obj",
+  "model": "rick_technology:models/item/portal_gun/yellow.obj",
+  "automatic_culling": false,
+  "shade_quads": true,
+  "flip_v": true,
+  "emissive_ambient": true,
+  "gui_light": "front",
+  "textures": {
+    "finish": "rick_technology:item/portal_gun/finish",
+    "particle": "rick_technology:item/portal_gun/finish"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        18,
+        24,
+        -9
+      ],
+      "translation": [
+        1.83,
+        -0.5,
+        0
+      ],
+      "scale": [
+        0.39,
+        0.39,
+        0.39
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2.0,
+        0
+      ],
+      "scale": [
+        0.3,
+        0.3,
+        0.3
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        -0.4,
+        0
+      ],
+      "scale": [
+        0.46,
+        0.46,
+        0.46
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        -14
+      ],
+      "translation": [
+        0.3,
+        2.4,
+        -1.1
+      ],
+      "scale": [
+        0.38,
+        0.38,
+        0.38
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        14
+      ],
+      "translation": [
+        0.3,
+        2.4,
+        -1.1
+      ],
+      "scale": [
+        0.38,
+        0.38,
+        0.38
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        10,
+        -90,
+        15
+      ],
+      "translation": [
+        1.0,
+        2.1,
+        1.0
+      ],
+      "scale": [
+        0.38,
+        0.38,
+        0.38
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        10,
+        90,
+        -15
+      ],
+      "translation": [
+        1.0,
+        2.1,
+        1.0
+      ],
+      "scale": [
+        0.38,
+        0.38,
+        0.38
+      ]
+    }
+  }
+}

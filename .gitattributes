@@ -1,0 +1,8 @@
+* text=auto
+*.png binary
+*.ogg binary
+*.nbt binary
+*.gz binary
+*.bin binary
+# Preserve the original asset bytes and line endings on Windows and Unix.
+src/main/resources/** -text

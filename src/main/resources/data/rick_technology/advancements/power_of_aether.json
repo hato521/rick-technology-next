@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:mysterious_ore",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:aether"},
+    "title": {
+      "translate": "advancements.rick_technology.power_of_aether.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.power_of_aether.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

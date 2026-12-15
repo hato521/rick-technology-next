@@ -1,0 +1,16 @@
+{
+  "blend": {"func":"add","srcrgb":"srcalpha","dstrgb":"1-srcalpha"},
+  "vertex": "rick_technology:console_glass",
+  "fragment": "rick_technology:console_glass",
+  "attributes": ["Position","UV0"],
+  "samplers": [{"name":"Sampler0"}],
+  "uniforms": [
+    {"name":"ModelViewMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"Lens","type":"float","count":4,"values":[1,1,1,0]},
+    {"name":"Opacity","type":"float","count":1,"values":[1]},
+    {"name":"View","type":"float","count":4,"values":[0,0,1,1]},
+    {"name":"Pigment","type":"float","count":4,"values":[0.5,0.8,0.7,0]},
+    {"name":"Surface","type":"float","count":4,"values":[0.5,0.5,0,0]}
+  ]
+}

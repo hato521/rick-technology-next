@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CEC", "BAB", "DED"],
+  "key": {
+    "A": {"item": "minecraft:emerald"},
+    "B": {"item": "minecraft:diamond"},
+    "C": {"item": "minecraft:redstone_block"},
+    "D": {"item": "minecraft:iron_block"},
+    "E": {"item": "minecraft:lapis_block"}
+  },
+  "result": {"item": "rick_technology:energy_converter", "count": 1}
+}

@@ -1,0 +1,28 @@
+{
+  "loader": "forge:obj",
+  "model": "rick_technology:models/item/quantum_locator_chip.obj",
+  "automatic_culling": false,
+  "shade_quads": true,
+  "flip_v": true,
+  "emissive_ambient": true,
+  "gui_light": "front",
+  "textures": {
+    "metal_light": "rick_technology:item/component_metal_light",
+    "metal_mid": "rick_technology:item/component_metal_mid",
+    "dark": "rick_technology:item/component_dark",
+    "cyan": "rick_technology:item/component_cyan",
+    "board": "rick_technology:item/component_board",
+    "green": "rick_technology:item/component_green",
+    "purple": "rick_technology:item/component_purple",
+    "particle": "rick_technology:item/component_board"
+  },
+  "display": {
+    "gui": {"rotation": [34, 45, 0], "translation": [0, 0, 0], "scale": [0.92, 0.92, 0.92]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 2.2, 0], "scale": [0.52, 0.52, 0.52]},
+    "fixed": {"rotation": [25, 205, 0], "translation": [0, 0, 0], "scale": [0.75, 0.75, 0.75]},
+    "thirdperson_righthand": {"rotation": [70, 45, 0], "translation": [0, 1.8, 0], "scale": [0.56, 0.56, 0.56]},
+    "thirdperson_lefthand": {"rotation": [70, 45, 0], "translation": [0, 1.8, 0], "scale": [0.56, 0.56, 0.56]},
+    "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 1.5, 0], "scale": [0.65, 0.65, 0.65]},
+    "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 1.5, 0], "scale": [0.65, 0.65, 0.65]}
+  }
+}

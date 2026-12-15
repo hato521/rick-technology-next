@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:season_5_episode_10",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:yellow_portal_reagent"},
+    "title": {
+      "translate": "advancements.rick_technology.break_finite_curve.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.break_finite_curve.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

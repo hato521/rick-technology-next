@@ -1,0 +1,69 @@
+# This is the Forge 1.20.1 mods.toml for Rick Technology.
+# It is expanded from gradle.properties by the processResources task.
+modLoader="javafml" #mandatory
+# A version range to match for said mod loader - for regular FML @Mod it will be the forge version
+loaderVersion="[47,)" #mandatory
+# The license for you mod. This is mandatory metadata and allows for easier comprehension of your redistributive properties.
+license="Rick Technology Noncommercial Source-Available License 1.0"
+# Mod icon shown in the mod list UI (green portal icon).
+logoFile="rick_technology_logo.png"
+# A list of mods - how many allowed here is determined by the individual mod loader
+[[mods]] #mandatory
+
+# The modid of the mod
+modId="rick_technology" #mandatory
+
+# The version number of the mod
+version="1.0.3" #mandatory
+
+# A display name for the mod
+displayName="Rick Technology" #mandatory
+
+# The authors of the mod, displayed in the mod UI (optional)
+authors="zzydd (original), ハト (fork)"
+
+# The description text for the mod (multi line!) (#mandatory)
+description='''
+§b§l瑞克科技 §f§l| §b§lRick Technology
+
+§c§l当前为测试版本，不代表正式版内容与质量
+
+§e§l感谢您下载并游玩本模组！
+§f本模组是 zzydd 创作的 Rick Technology 的非官方分叉。
+原项目：https://github.com/zzydd/Rick-Technology-Mod
+参考动画《Rick and Morty》，加入传送枪与维度旅行。
+
+§6§l免责声明
+§f本模组是由爱好者制作的非官方、非商业同人作品。
+与瑞莫动画的创作者、发行方、及其他相关权利方不存在任何隶属、授权、赞助或合作关系。
+相关名称、角色、概念及商标的权利归其各自权利人所有。本模组未使用或分发影视作品中的模型贴图等原始素材。
+
+§f本项目适用《瑞克科技非商业源码许可 1.0》。
+§f第三方内容沿用各自的权利和许可。
+
+§bZZYDD §a2026.08
+§f作者主页：https://space.bilibili.com/543085311
+§f模组介绍：https://www.bilibili.com/video/BV1LKb86QE5Z
+'''
+
+# A dependency - use the . to indicate dependency for a specific modid. Dependencies are optional.
+[[dependencies.rick_technology]] #optional
+    # the modid of the dependency
+    modId="forge" #mandatory
+    # Does this dependency have to exist - if not, ordering below must be specified
+    mandatory=true #mandatory
+    # The version range of the dependency
+    versionRange="[47,)" #mandatory
+    # An ordering relationship for the dependency
+    ordering="NONE"
+    # Side this dependency is applied on - BOTH, CLIENT, or SERVER
+    side="BOTH"
+
+# Here's another dependency
+[[dependencies.rick_technology]]
+    modId="minecraft"
+    mandatory=true
+    # This version range declares a minimum of the current minecraft version up to but not including the next major version
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"

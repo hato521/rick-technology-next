@@ -1,0 +1,32 @@
+{
+  "parent": "rick_technology:adv_root",
+  "criteria": {
+    "has_raw_aether": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": ["rick_technology:raw_aether"]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:raw_aether"},
+    "title": {
+      "translate": "advancements.rick_technology.mysterious_ore.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.mysterious_ore.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "has_raw_aether"
+    ]
+  ]}

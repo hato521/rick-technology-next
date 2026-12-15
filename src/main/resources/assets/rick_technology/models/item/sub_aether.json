@@ -1,0 +1,4 @@
+{
+  "parent": "rick_technology:item/aether",
+  "textures": {"crystal": "rick_technology:item/sub_aether"}
+}

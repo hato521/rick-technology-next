@@ -1,0 +1,37 @@
+# Rick Portal Technology - Prototype Portal Gun
+# Project-owned flat-color palette for the reference-driven Prototype model.
+
+newmtl frame
+Ka 0.0 0.0 0.0
+Kd 0.72 0.80 0.75
+map_Kd #frame
+
+newmtl dark
+Ka 0.0 0.0 0.0
+Kd 0.34 0.38 0.50
+map_Kd #dark
+
+newmtl chamber
+Ka 0.18 0.30 0.34
+Kd 0.30 0.92 1.0
+map_Kd #chamber
+
+newmtl glow
+Ka 1.0 1.0 1.0
+Kd 0.42 0.96 1.0
+map_Kd #glow
+
+newmtl mechanism
+Ka 0.0 0.0 0.0
+Kd 0.34 0.48 0.42
+map_Kd #mechanism
+
+newmtl cable
+Ka 0.0 0.0 0.0
+Kd 0.46 0.40 0.34
+map_Kd #cable
+
+newmtl indicator
+Ka 0.8 0.8 0.2
+Kd 0.86 1.0 0.32
+map_Kd #indicator

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": {"item": "rick_technology:raw_sub_aether"},
+  "result": "rick_technology:sub_aether_crystal",
+  "experience": 6.0,
+  "cookingtime": 300
+}

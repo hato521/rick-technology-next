@@ -1,0 +1,19 @@
+{
+  "portal_open": {
+    "sounds": [
+      "rick_technology:portal/open_1",
+      "rick_technology:portal/open_2"
+    ]
+  },
+  "portal_close": {
+    "sounds": [
+      "rick_technology:portal/close"
+    ]
+  },
+  "portal_travel": {
+    "sounds": [
+      "rick_technology:portal/travel_1",
+      "rick_technology:portal/travel_2"
+    ]
+  }
+}

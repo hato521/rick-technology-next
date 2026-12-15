@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "rick_technology:block/aether_crystal_generator_side",
+    "top": "rick_technology:block/aether_crystal_generator_top",
+    "bottom": "rick_technology:block/aether_crystal_generator_bottom"
+  }
+}

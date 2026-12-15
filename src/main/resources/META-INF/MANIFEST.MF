@@ -1,0 +1,3 @@
+Manifest-Version: 1.0
+MixinConfigs: rick_technology.mixins.json
+

@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:space_teleportation",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:green_portal_gun"},
+    "title": {
+      "translate": "advancements.rick_technology.master_dimensions.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.master_dimensions.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CBC", "CAC", "CCC"],
+  "key": {
+    "A": {"item": "minecraft:blast_furnace"},
+    "B": {"item": "minecraft:enchanting_table"},
+    "C": {"item": "rick_technology:energy_converter"}
+  },
+  "result": {"item": "rick_technology:aether_crystal_generator", "count": 1}
+}

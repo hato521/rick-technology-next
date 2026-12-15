@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["DCD", "BAB", "DCD"],
+  "key": {
+    "A": {"item": "rick_technology:portal_core"},
+    "B": {"item": "rick_technology:space_stabilizer"},
+    "C": {"item": "rick_technology:quantum_locator_chip"},
+    "D": {"item": "rick_technology:sub_aether"}
+  },
+  "result": {"item": "rick_technology:sub_aether_emitter", "count": 1}
+}

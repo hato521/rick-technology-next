@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["EDE", "BAB", "ECE"],
+  "key": {
+    "A": {"item": "rick_technology:green_portal_gun"},
+    "B": {"item": "rick_technology:quantum_locator_chip"},
+    "C": {"item": "rick_technology:space_stabilizer"},
+    "D": {"item": "rick_technology:portal_core"},
+    "E": {"item": "rick_technology:sub_aether"}
+  },
+  "result": {"item": "rick_technology:yellow_portal_gun", "count": 1}
+}

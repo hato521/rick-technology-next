@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:interdimensional_teleportation",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:yellow_portal_gun"},
+    "title": {
+      "translate": "advancements.rick_technology.central_finite_curve.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.central_finite_curve.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

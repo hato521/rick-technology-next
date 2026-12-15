@@ -1,0 +1,99 @@
+newmtl silver
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl light
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl edge
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl panel
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl groove
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl rubber
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl recess
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl screen_black
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl controls
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl gold
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl pale_gold
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl ochre
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl bronze
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl copper
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl steel
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish
+
+newmtl cyan_lamp
+Ka 0.70 0.70 0.70
+Kd 1 1 1
+map_Kd #finish
+
+newmtl yellow_lamp
+Ka 0.70 0.70 0.70
+Kd 1 1 1
+map_Kd #finish
+
+newmtl green_lamp
+Ka 0.70 0.70 0.70
+Kd 1 1 1
+map_Kd #finish
+
+newmtl warm_lamp
+Ka 0.70 0.70 0.70
+Kd 1 1 1
+map_Kd #finish
+
+newmtl black_red
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #finish

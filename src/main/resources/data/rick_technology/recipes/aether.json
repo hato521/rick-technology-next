@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CBC", "BEB", "ADA"],
+  "key": {
+    "A": {"item": "minecraft:clay_ball"},
+    "B": {"item": "minecraft:ender_pearl"},
+    "C": {"item": "minecraft:amethyst_shard"},
+    "D": {"item": "minecraft:warped_fungus"},
+    "E": {"item": "rick_technology:aether_crystal"}
+  },
+  "result": {"item": "rick_technology:aether", "count": 1}
+}

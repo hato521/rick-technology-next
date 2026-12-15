@@ -1,0 +1,10 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "rick_technology:aether_ore",
+    "rick_technology:sub_aether_ore",
+    "rick_technology:super_aether_ore"
+  ],
+  "step": "underground_ores"
+}

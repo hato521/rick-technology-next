@@ -1,0 +1,18 @@
+{
+  "textures": {"crystal": "rick_technology:item/aether"},
+  "elements": [{
+    "from": [4, 4, 4], "to": [12, 12, 12],
+    "faces": {
+      "north": {"texture": "#crystal"}, "south": {"texture": "#crystal"},
+      "east": {"texture": "#crystal"}, "west": {"texture": "#crystal"},
+      "up": {"texture": "#crystal"}, "down": {"texture": "#crystal"}
+    }
+  }],
+  "display": {
+    "gui": {"rotation": [30, 225, 0], "scale": [1.45, 1.45, 1.45]},
+    "ground": {"translation": [0, 2, 0], "scale": [0.65, 0.65, 0.65]},
+    "fixed": {"rotation": [0, 180, 0], "scale": [1.25, 1.25, 1.25]},
+    "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 2, 0], "scale": [0.8, 0.8, 0.8]},
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2, 1], "scale": [0.75, 0.75, 0.75]}
+  }
+}

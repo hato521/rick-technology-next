@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:season_9_episode_6",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:green_portal_reagent"},
+    "title": {
+      "translate": "advancements.rick_technology.terminal_velocity.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.terminal_velocity.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

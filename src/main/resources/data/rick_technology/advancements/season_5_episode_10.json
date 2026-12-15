@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:central_finite_curve",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:yellow_portal_icon"},
+    "title": {
+      "translate": "advancements.rick_technology.season_5_episode_10.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.season_5_episode_10.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

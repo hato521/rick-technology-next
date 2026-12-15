@@ -1,0 +1,25 @@
+{
+  "parent": "rick_technology:sub_aether_interference",
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {"item": "rick_technology:super_aether_emitter"},
+    "title": {
+      "translate": "advancements.rick_technology.super_aether_interference.title"
+    },
+    "description": {
+      "translate": "advancements.rick_technology.super_aether_interference.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "event"
+    ]
+  ]}

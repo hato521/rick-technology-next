@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["EDE", "ABA", "FCF"],
+  "key": {
+    "A": {"item": "rick_technology:quantum_locator_chip"},
+    "B": {"item": "rick_technology:space_stabilizer"},
+    "C": {"item": "rick_technology:energy_converter"},
+    "D": {"item": "minecraft:heart_of_the_sea"},
+    "E": {"item": "minecraft:netherite_ingot"},
+    "F": {"item": "minecraft:echo_shard"}
+  },
+  "result": {"item": "rick_technology:portal_core", "count": 1}
+}

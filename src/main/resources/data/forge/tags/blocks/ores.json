@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "rick_technology:aether_ore",
+    "rick_technology:sub_aether_ore",
+    "rick_technology:super_aether_ore"
+  ]
+}

@@ -21,6 +21,20 @@
 
 [许可证](LICENSE)
 
+## 从源码构建
+
+[源码目录](src/main) 收录 Forge 1.20.1 的 1.0.3 最终代码，包含 48 × 48 像素传送门。原 [12 月 14 日发行附件](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.3) 早于这次渲染更新。客户端与服务端请使用同一构建。
+
+使用 JDK 17 和 Python 3.10 以上版本。本体与[主附属](https://github.com/hato521/rick-technology-next-addon)共用 Forge 工具链。
+
+1. 将主附属仓库放在 `toolchain/addon/rick-technology-next-addon`，将 Forge 47.4.0 专服安装在 `toolchain/forge-server`，供本体读取打过补丁的依赖。
+2. 使用已发布的 1.0.3 本体 JAR，按照主附属的说明准备映射与依赖。
+3. 在本体仓库运行以下命令，将路径换成已准备好的主附属目录。输出位于 `dist/`。
+
+```sh
+python -X utf8 build.py --addon /path/to/toolchain/addon/rick-technology-next-addon
+```
+
 ## Bug 反馈
 
 请通过[邮件联系 yufeif765@gmail.com](mailto:yufeif765@gmail.com)，或在国内版[哔哩哔哩发送私信](https://bili2233.cn/B6XkjNz)。
