@@ -29,6 +29,12 @@ This fork retains the existing mod ID for world compatibility. Install only one 
 
 [License](LICENSE) · [Original project](https://github.com/zzydd/Rick-Technology-Mod)
 
+## Compatibility tests
+
+- **Xiaomi MIX 2S.** We ran both 1.0.3 and 1.0.4beta1 on this phone using native Windows 11 and ARM64 Java, without an emulator or changes to the base mod JAR. All three portal colors animated correctly in a local single-player world. In a follow-up test with the base mod, companion add-on and BTC loaded together, portals also rendered correctly on the High setting.
+- **Distant Horizons (DH).** With DH 3.3.0 and 3.4.0, the base mod shows only loaded chunks when you peek through a portal at a distant exit or capture a waypoint snapshot. The main view retains DH terrain.
+- **Traveler’s Backpack and BiggerStacks.** On a dedicated server with Traveler’s Backpack 9.1.56 and BiggerStacks 1.0.0, we verified that the [companion add-on](https://github.com/hato521/rick-technology-next-addon) applies decay only to items gained during a parallel universe trip, preserving the original count even in oversized stacks.
+
 ## Building from source
 
 The [source tree](src/main) contains the final 1.0.3 code for Minecraft 1.20.1 Forge, including the 48 × 48 pixel portal mode. The [December 14 release](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.3) predates this rendering update. Keep client and server builds matched.

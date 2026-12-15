@@ -21,6 +21,12 @@
 
 [许可证](LICENSE)
 
+## 兼容性实测
+
+- **小米 MIX 2S**　本体 1.0.3 和 1.0.4beta1 均在这台手机上运行过。Windows 11 和 ARM64 Java 原生运行，无需模拟器，也未修改本体 JAR。本地单人世界中，三色动态传送门均正常显示。后续同时加载本体、主附属和 BTC 时，高画质传送门也能正常渲染。
+- **Distant Horizons（DH）**　本体适配了 DH 3.3.0 和 3.4.0。探头查看远端出口和拍摄路径点快照时，画面只显示实际加载的区块，主视角保留 DH 远景。
+- **旅行者背包与大堆叠**　独立专服实测 Traveler’s Backpack 9.1.56 与 BiggerStacks 1.0.0。玩家从平行宇宙返程时，[主附属](https://github.com/hato521/rick-technology-next-addon)能保留背包内大堆叠物品的原有数量，只对新增部分计算衰变。
+
 ## 从源码构建
 
 [源码目录](src/main) 收录 Forge 1.20.1 的 1.0.3 最终代码，包含 48 × 48 像素传送门。原 [12 月 14 日发行附件](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.3) 早于这次渲染更新。客户端与服务端请使用同一构建。
