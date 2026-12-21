@@ -38,13 +38,20 @@ public final class GunFluidView {
                 && ordinary!=account.displayOrdinary;
         account.displayTier=next;account.displayOrdinary=ordinary;
         if(!tierChanged&&!numberChanged)return;
+        publish(holder,level,gun,slot,account.displaySlot,tierChanged);
+    }
+    // 主控菜单没有玩家槽。换模也要即时更新持枪人和追踪者，并保留活动账户的当前读数。
+    static void refreshAppearance(ServerPlayer holder,ItemStack gun){
+        publish(holder,holder.serverLevel(),gun,hand(holder,gun),-1,true);
+    }
+    private static void publish(LivingEntity holder,ServerLevel level,ItemStack gun,EquipmentSlot slot,int storedSlot,boolean equipment){
         ItemStack copy=PortalFluidBilling.forSave(gun,gun);
         if(holder instanceof ServerPlayer player){
-            int index=slot==EquipmentSlot.MAINHAND?player.getInventory().selected:slot==EquipmentSlot.OFFHAND?40:account.displaySlot;
+            int index=slot==EquipmentSlot.MAINHAND?player.getInventory().selected:slot==EquipmentSlot.OFFHAND?40:storedSlot;
             if(index>=0 && index<player.getInventory().getContainerSize() && player.getInventory().getItem(index)==gun)
                 player.connection.send(new ClientboundContainerSetSlotPacket(-2,0,index,copy));
         }
-        if(tierChanged&&slot!=null)level.getChunkSource().broadcast(holder,new ClientboundSetEquipmentPacket(holder.getId(),List.of(Pair.of(slot,copy))));
+        if(equipment&&slot!=null)level.getChunkSource().broadcast(holder,new ClientboundSetEquipmentPacket(holder.getId(),List.of(Pair.of(slot,copy))));
     }
     private static EquipmentSlot hand(LivingEntity holder,ItemStack stack){
         if(holder.getMainHandItem()==stack)return EquipmentSlot.MAINHAND;

@@ -9,7 +9,7 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_ADDON = Path("toolchain/addon/rick_technology_addon-source")
+DEFAULT_ADDON = Path("toolchain/addon/rick-technology-next-addon")
 
 
 def run_java(arguments, name, work):
@@ -29,11 +29,15 @@ def run_java(arguments, name, work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--addon", type=Path, default=DEFAULT_ADDON)
+    parser.add_argument("--btc", action="store_true")
     parser.add_argument("--compile-only", action="store_true")
+    parser.add_argument("--base", type=Path, help="Release base JAR for building BTC independently")
     args = parser.parse_args()
     addon = args.addon.resolve()
     cache, prepared = addon / ".build-cache", addon / "build"
-    project = ROOT
+    standalone_btc = (ROOT / "Rick_Technology_BTC_开发记录.md").is_file()
+    building_btc = args.btc or standalone_btc
+    project = ROOT / "btc" if args.btc and not standalone_btc else ROOT
     work = project / "build"
     work.mkdir(exist_ok=True)
     deps = [cache / a["filename"] for a in json.loads((addon / "dependencies.lock.json").read_text())["artifacts"]
@@ -65,19 +69,31 @@ def main():
         run_java(["-cp", str(access) + os.pathsep + cp, "ForgeCompileAccess", prepared / "minecraft-mojmap.jar", compile_mc], "apply-access", work)
     deps.append(next((addon.parents[1] / "forge-server/libraries/com/google/code/findbugs/jsr305").glob("*/*.jar")))
     libraries = [server_named, compile_mc, prepared / "forge-mojmap.jar", *deps]
-    # Compile against the same optional ABI as the client mixins. Never embed the mod.
-    filename = "sound-physics-remastered-forge-1.20.1-1.5.1.jar"
-    sound_physics = work / filename
-    if not sound_physics.is_file():
-        url = "https://cdn.modrinth.com/data/qyVF9oeo/versions/x0sJ9PeR/" + filename
-        with tempfile.TemporaryDirectory(dir=work) as download:
-            part = Path(download) / filename
-            urllib.request.urlretrieve(url, part)
-            with zipfile.ZipFile(part) as jar:
-                jar.getinfo("com/sonicether/soundphysics/world/CachingClientLevel.class")
-            part.replace(sound_physics)
-    libraries.append(sound_physics)
-    name, version = "rick_technology", "1.0.3"
+    if not building_btc:
+        # Compile against the same optional ABI as the client mixins. Never embed the mod.
+        filename = "sound-physics-remastered-forge-1.20.1-1.5.1.jar"
+        sound_physics = work / filename
+        if not sound_physics.is_file():
+            url = "https://cdn.modrinth.com/data/qyVF9oeo/versions/x0sJ9PeR/" + filename
+            with tempfile.TemporaryDirectory(dir=work) as download:
+                part = Path(download) / filename
+                urllib.request.urlretrieve(url, part)
+                with zipfile.ZipFile(part) as jar:
+                    jar.getinfo("com/sonicether/soundphysics/world/CachingClientLevel.class")
+                part.replace(sound_physics)
+        libraries.append(sound_physics)
+    if building_btc:
+        base = args.base.resolve() if args.base else ROOT / "build/rick_technology-dev.jar"
+        if (standalone_btc and not args.base) or not base.is_file():
+            raise SystemExit("Pass --base with a compatible base release JAR")
+        run_java(["-cp", os.pathsep.join(map(str, deps)), project / "build_tools/CheckBaseVersion.java",
+                  project / "src/main/resources/META-INF/mods.toml", base], "check-base-version", work)
+        named = base
+        if args.base:
+            named = work / "base-release-named.jar"
+            remap(base, named, [prepared / "minecraft-srg.jar", cache / "forge-1.20.1-47.4.0-universal.jar", *deps], False, "map-base-dependency")
+        libraries.insert(0, named)
+    name, version = ("rick_technology_btc", "0.0.2beta8") if building_btc else ("rick_technology", "1.0.4beta11")
     with tempfile.TemporaryDirectory(dir=work, prefix="javac-") as tmp:
         classes = Path(tmp)
         run_java(["com.sun.tools.javac.Main", "--release", "17", "-encoding", "UTF-8", "-proc:none",
@@ -97,7 +113,7 @@ def main():
         tmp = work / "production.tmp.jar"
         remap(dev, tmp, libraries, True, "map-production")
         with zipfile.ZipFile(tmp) as jar:
-            if jar.testzip() or version not in jar.read("META-INF/mods.toml").decode():
+            if jar.testzip() or f'version="{version}"' not in jar.read("META-INF/mods.toml").decode():
                 raise ValueError("Invalid release archive or version")
         tmp.replace(out)
         print(out)

@@ -38,12 +38,6 @@ public final class PortalGameEvents {
         }
     }
 
-    @SubscribeEvent
-    public static void onRetarget(cn.zzydd.mcmod.rick_technology.api.PortalTargetCommitted event) {
-        // The new confirmed intent supersedes a waiting entrance, including on a bare server.
-        PortalPairService.cancelRequest(event.player);
-    }
-
     /**
      * Forge 1.20.1 has no generic entity-tick event. Portal interaction is
      * instead evaluated from the level tick, scanning only the small set of
@@ -111,10 +105,13 @@ public final class PortalGameEvents {
         AABB box = entity.getBoundingBox();
         Vec3 previousCenter = box.getCenter().add(offset);
         AABB sweptBounds = box.expandTowards(offset).inflate(0.25);
-        List<PortalEntity> nearby = PortalPairService.nearbyPortals(serverLevel, sweptBounds);
+        // The same filtered candidates must reach peeking and floor contact as well as walking.
+        // Rejecting later in Traversing would create a body wall on the way out.
+        List<PortalEntity> nearby = PortalPairService.nearbyPortals(serverLevel, sweptBounds, entity);
         // A neighbouring blocked face or an older ordinary doorway must not win against
         // the owner's live emergency entrance. All admission and exit checks below still apply.
         PortalEntity emergency=null;
+        PortalEntity floorShot = null;
         if(entity instanceof ServerPlayer player) {
             for(var portal:nearby) if(portal!=lockedExit && portal.phase()!=PortalEntity.PHASE_CLOSING
                     && portal.transmissionEnabled() && portal.catchesStationaryOwner(entity)) {emergency=portal;break;}
@@ -126,15 +123,16 @@ public final class PortalGameEvents {
             if (acceptedMove && PortalPeek.movement(player, previousFeet, nearby, lockId)) return;
             if (PortalPeek.isObserving(player)) return;
             if (!acceptedMove && PortalPeek.refreshFloorContact(player, nearby, lockId)) return;
+            floorShot = PortalPairService.takeFloorShot(player);
         }
         for (PortalEntity portal : nearby) {
             if (portal == emergency) continue;
             if (lockedExit != null && portal.getUUID().equals(lockedExit.getUUID())) continue;
             // The source already exists while a cold destination is preparing. Remember a
             // deliberate step here, but use the normal admission path only when both ends work.
-            boolean floorStep = portal.floorStep(entity, previousFeet, acceptedMove);
+            boolean floorStep = portal == floorShot || portal.floorStep(entity, previousFeet, acceptedMove);
             if (portal.phase() == PortalEntity.PHASE_CLOSING && !portal.hasClosingPassage()) continue;
-            if (portal.getBoundingBox().inflate(4).intersects(box)) portal.updateBodyWall(entity);
+            portal.updateBodyWall(entity);
             boolean approaching = portal.crossedPassage(entity, previousCenter);
             if (!portal.blocksMovement(entity)) {
                 if (!approaching && !floorStep) continue;

@@ -31,7 +31,11 @@ public final class PortalGunData {
     }
 
     public static void setEnergy(ItemStack stack, int value, PortalGunTier tier) {
-        stack.getOrCreateTag().putInt(NbtKeys.GUN_ENERGY, Math.max(0, Math.min(value, tier.defaultEnergyCapacity())));
+        int limit = tier.defaultEnergyCapacity();
+        // Like fluid, a lower capacity caps new deposits. Never include the old surplus
+        // in a debit receipt, even when the remaining balance still exceeds the new cap.
+        if (value > limit) limit = Math.max(limit, energy(stack));
+        stack.getOrCreateTag().putInt(NbtKeys.GUN_ENERGY, Math.max(0, Math.min(value, limit)));
     }
 
     public static int fluid(ItemStack stack) {

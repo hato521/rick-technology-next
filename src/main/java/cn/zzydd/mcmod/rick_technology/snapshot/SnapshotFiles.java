@@ -32,52 +32,86 @@ final class SnapshotFiles {
         return root.resolve(owner.toString()).resolve(id+"-"+kind+".jpg");
     }
     private boolean offer(Runnable task) {
-        if(queued.get()>=48)return false;
+        if(!hasCapacity())return false;
         queued.incrementAndGet();
         io.execute(()->{
             try { task.run(); } finally { queued.decrementAndGet(); }
         });
         return true;
     }
+    boolean hasCapacity() { return queued.get() < 48; }
+
+    private byte[] readBounded(Path path) {
+        try {
+            if (Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS) && Files.size(path) <= MAX_BYTES) {
+                try (var input = Files.newInputStream(path)) {
+                    byte[] bytes = input.readNBytes(MAX_BYTES+1);
+                    if (bytes.length <= MAX_BYTES) return bytes;
+                }
+            }
+        } catch(IOException failure) { Diagnostics.error("SNAPSHOT_READ {}",path,failure); }
+        return new byte[0];
+    }
+    boolean thumbnail(Path path, Consumer<byte[]> reply) {
+        return offer(() -> {
+            byte[] copy;
+            try { copy = SnapshotImage.thumbnail(readBounded(path)); }
+            catch (IOException | RuntimeException bad) {
+                Diagnostics.debug("NOTE_THUMBNAIL rejected file={}",path.getFileName());
+                copy = new byte[0];
+            }
+            byte[] result = copy;
+            server.execute(() -> reply.accept(result));
+        });
+    }
+
     boolean read(Path path, Consumer<byte[]> reply) {
         return offer(()->{
-            byte[] bytes=new byte[0];
-            try {
-                if(Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS) && Files.size(path)<=MAX_BYTES) {
-                    try(var input=Files.newInputStream(path)) { bytes=input.readNBytes(MAX_BYTES+1); }
-                    if(bytes.length>MAX_BYTES)bytes=new byte[0];
-                }
-            } catch(IOException failure) { Diagnostics.error("SNAPSHOT_READ {}",path,failure); }
-            var data=bytes;
+            var data = readBounded(path);
             server.execute(()->reply.accept(data));
+        });
+    }
+    /** 读和写必须合为同一个队列任务。随后清历史、改址、删点或新抵达都排在它后面。 */
+    boolean copy(Path source, Path point, Consumer<Boolean> reply) {
+        return offer(() -> {
+            byte[] bytes = readBounded(source);
+            boolean ok = bytes.length > 0 && valid(bytes) && store(point,bytes);
+            server.execute(() -> reply.accept(ok));
         });
     }
     boolean write(byte[] bytes, java.util.List<Path> paths,java.util.function.BiConsumer<Path,Boolean> saved) {
         return offer(()->{
-            try {
-                if(SnapshotImage.decode(bytes)==null)throw new IOException("Invalid JPEG");
-            } catch(IOException | RuntimeException invalid) {
-                Diagnostics.debug("SNAPSHOT_REJECT invalid JPEG size={}",bytes.length);
-                server.execute(()->paths.forEach(path->saved.accept(path,false)));
-                return;
-            }
+            boolean valid = valid(bytes);
             for(Path path:paths){
-                Path tmp=path.resolveSibling(path.getFileName()+".part");
-                try {
-                    Files.createDirectories(path.getParent());
-                    Files.write(tmp,bytes);
-                    try { Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
-                    catch(AtomicMoveNotSupportedException ignored) {
-                        Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);
-                    }
-                    server.execute(()->saved.accept(path,true));
-                } catch(IOException failure) {
-                    Diagnostics.error("SNAPSHOT_WRITE {}",path,failure);
-                    remove(tmp);
-                    server.execute(()->saved.accept(path,false));
-                }
+                boolean ok = valid && store(path,bytes);
+                server.execute(()->saved.accept(path,ok));
             }
         });
+    }
+    private static boolean valid(byte[] bytes) {
+        try {
+            if (SnapshotImage.decode(bytes) != null) return true;
+        } catch (IOException | RuntimeException invalid) {
+            // Invalid uploads and corrupt local thumbnails have the same fallback.
+        }
+        Diagnostics.debug("SNAPSHOT_REJECT invalid JPEG size={}",bytes.length);
+        return false;
+    }
+    private static boolean store(Path path,byte[] bytes) {
+        Path tmp=path.resolveSibling(path.getFileName()+".part");
+        try {
+            Files.createDirectories(path.getParent());
+            Files.write(tmp,bytes);
+            try { Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
+            catch(AtomicMoveNotSupportedException ignored) {
+                Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch(IOException failure) {
+            Diagnostics.error("SNAPSHOT_WRITE {}",path,failure);
+            remove(tmp);
+            return false;
+        }
     }
     void delete(Path path) { io.execute(()->remove(path)); }
     void clearHistory(UUID owner,java.util.List<UUID> ids) {

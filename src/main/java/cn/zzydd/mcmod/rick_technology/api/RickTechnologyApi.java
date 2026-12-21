@@ -1,15 +1,19 @@
 package cn.zzydd.mcmod.rick_technology.api;
 
 import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
-import cn.zzydd.mcmod.rick_technology.util.EntityPortalData;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunTier;
-import java.util.Map;
+import cn.zzydd.mcmod.rick_technology.portal.PortalEntity;
+import cn.zzydd.mcmod.rick_technology.util.EntityPortalData;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -30,6 +34,26 @@ public final class RickTechnologyApi {
     private static volatile Predicate<ResourceLocation> externalDimensionClassifier = dimension -> false;
     private static volatile ExtremePortalFootprintValidator extremePortalFootprintValidator =
             (centerX, centerZ, radius) -> true;
+
+    private static final Set<ResourceLocation> TRANSMISSION_VETO_IDS = new HashSet<>();
+    private static volatile Predicate<PortalEntity> transmissionVeto;
+
+    /**
+     * Register once during common setup. A veto can prevent enabling an endpoint, never force it
+     * open. Read only local state, including restored endpoints. No world scans or chunk loads.
+     */
+    public static synchronized void registerTransmissionVeto(ResourceLocation id, Predicate<PortalEntity> veto) {
+        Objects.requireNonNull(veto);
+        if (!TRANSMISSION_VETO_IDS.add(Objects.requireNonNull(id)))
+            throw new IllegalArgumentException("Duplicate transmission veto " + id);
+        // Compose on registration, avoiding an event or iterator on each server refresh.
+        transmissionVeto = transmissionVeto == null ? veto : transmissionVeto.or(veto);
+    }
+
+    public static boolean transmissionVetoed(PortalEntity portal) {
+        var veto = transmissionVeto;
+        return veto != null && veto.test(portal);
+    }
 
     private record Source(ResourceLocation id, Predicate<ResourceLocation> owns, boolean externalSave,
                           ExternalDimensionResolver resolver, ExternalDimensionAsyncPreparer preparer,

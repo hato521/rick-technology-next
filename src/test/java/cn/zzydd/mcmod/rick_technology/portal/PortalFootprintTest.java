@@ -9,7 +9,7 @@ import java.util.ArrayList;
 
 import javax.imageio.ImageIO;
 
-/** Run against the dev JAR and the prepared 1.20.1 classpath; compares against the actual shipped image. */
+/** Run from the base source root. The shipped shader atlas is not the collision reference. */
 public final class PortalFootprintTest {
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
@@ -32,8 +32,8 @@ public final class PortalFootprintTest {
     }
 
     public static void main(String[] args) throws Exception {
-        var url = PortalFootprintTest.class.getResource("/assets/rick_technology/textures/entity/portal_vortex.png");
-        var image = ImageIO.read(url);
+        var reference = java.nio.file.Path.of(args.length == 0 ? "work/正圆像素绿门_128.png" : args[0]);
+        var image = ImageIO.read(reference.toFile());
         check(image.getWidth()==128 && image.getHeight()==128,"128 x 128 approved reference");
         int opaque = 0;
         Vec3 center = new Vec3(30,64,-32);

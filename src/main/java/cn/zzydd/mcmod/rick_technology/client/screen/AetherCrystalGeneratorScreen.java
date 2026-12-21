@@ -1,76 +1,130 @@
 package cn.zzydd.mcmod.rick_technology.client.screen;
 
+import cn.zzydd.mcmod.rick_technology.Diagnostics;
 import cn.zzydd.mcmod.rick_technology.block.entity.AetherCrystalGeneratorBlockEntity;
 import cn.zzydd.mcmod.rick_technology.menu.AetherCrystalGeneratorMenu;
 import cn.zzydd.mcmod.rick_technology.util.EnergyFormat;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 
+import java.util.ArrayList;
+import java.util.Locale;
+
 public final class AetherCrystalGeneratorScreen extends AbstractContainerScreen<AetherCrystalGeneratorMenu> {
+    private static final int CYAN = 0xff86e5ff, MINT = 0xff8bffc3, AMBER = 0xffffc580;
+    private static final int TEXT = 0xfff1faff, MUTED = 0xffbdd6db;
+    private static final EnergyReadout POWER = new EnergyReadout(50, 27, 196, 0xff279782, 0xff16605e);
+    private static final EnergyReadout FUEL = new EnergyReadout(67, 49, 86, 0xff9166c9, 0xff553e85);
+
     public AetherCrystalGeneratorScreen(AetherCrystalGeneratorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 260;
         imageHeight = 202;
-        inventoryLabelY = 98;
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        int x = leftPos;
-        int y = topPos;
-        graphics.fill(x, y, x + imageWidth, y + imageHeight, 0xF0131B22);
-        graphics.fill(x + 3, y + 3, x + imageWidth - 3, y + imageHeight - 3, 0xFF24343D);
+    protected void init() {
+        super.init();
+        Diagnostics.debug("GENERATOR_SCREEN glass={} strong={}", ConsoleAppearance.glass(), ConsoleAppearance.strong());
+    }
 
-        graphics.fill(x + 43, y + 28, x + 242, y + 44, 0xFF10191E);
-        int energyFill = (int) ((long) 195 * menu.energy() / AetherCrystalGeneratorBlockEntity.capacity());
-        graphics.fill(x + 45, y + 30, x + 45 + energyFill, y + 42, 0xFF39DDB8);
+    private static MutableComponent label(String key, Object... args) {
+        return Component.translatable("gui.rick_technology.generator_" + key, args);
+    }
 
-        drawSlot(graphics, x + 43, y + 48);
-        drawSlot(graphics, x + 223, y + 48);
-        graphics.fill(x + 67, y + 53, x + 143, y + 62, 0xFF10191E);
-        int fuelFill = (int) (72L * menu.burnRemaining()
-                / AetherCrystalGeneratorBlockEntity.maxFuelEnergy());
-        graphics.fill(x + 69, y + 55, x + 69 + fuelFill, y + 60, 0xFFB66CFF);
-
-        graphics.fill(x + 14, y + 88, x + 246, y + 90, 0xFF4F7786);
-        for (int row = 0; row < 4; row++) {
-            int slotY = row < 3 ? y + 108 + row * 18 : y + 166;
-            for (int column = 0; column < 9; column++) drawSlot(graphics, x + 48 + column * 18, slotY);
+    @Override
+    protected void renderBg(GuiGraphics g, float delta, int mx, int my) {
+        int x = leftPos, y = topPos;
+        boolean glass = GlassControls.standalone(g, x, y, imageWidth, imageHeight, CYAN);
+        if (glass) {
+            GlassControls.sockets(g, x, y, menu.slots, 2);
+        } else {
+            g.fill(x, y, x + imageWidth, y + imageHeight, 0xF0131B22);
+            g.fill(x + 3, y + 3, x + imageWidth - 3, y + imageHeight - 3, 0xFF24343D);
+            for (var slot : menu.slots) {
+                int sx = x + slot.x, sy = y + slot.y;
+                g.fill(sx - 1, sy - 1, sx + 17, sy + 17, 0xff0c1317);
+                g.fill(sx, sy, sx + 16, sy + 16, 0xff71828a);
+                g.fill(sx + 1, sy + 1, sx + 15, sy + 15, 0xff17242b);
+            }
         }
-    }
-
-    private static void drawSlot(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + 18, y + 18, 0xFF0C1317);
-        graphics.fill(x + 1, y + 1, x + 17, y + 17, 0xFF71828A);
-        graphics.fill(x + 2, y + 2, x + 16, y + 16, 0xFF17242B);
-    }
-
-    @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, title, 12, 9, 0xFFFFFFFF, false);
-        graphics.drawString(font, Component.translatable("gui.rick_technology.energy"), 18, 32, 0xFFFFFFFF, true);
-        graphics.drawString(font, Component.translatable("gui.rick_technology.energy_value",
-                        EnergyFormat.compact(menu.energy()),
-                        EnergyFormat.compact(AetherCrystalGeneratorBlockEntity.capacity())),
-                47, 32, 0xFFFFFFFF, true);
-        graphics.drawString(font, Component.translatable("gui.rick_technology.generator_fuel"), 18, 54, 0xFFFFFFFF, false);
-        Component chargeLabel = Component.translatable("gui.rick_technology.generator_charge");
-        graphics.drawString(font, chargeLabel, 217 - font.width(chargeLabel), 54, 0xFFFFFFFF, false);
-        graphics.drawString(font, Component.translatable("gui.rick_technology.generator_output",
-                        EnergyFormat.compact(AetherCrystalGeneratorBlockEntity.outputRate())),
-                18, 72, 0xFFFFFFFF, false);
-        String stateKey = menu.active() ? "generating" : menu.burnRemaining() > 0 ? "paused" : "idle";
-        graphics.drawString(font, Component.translatable("gui.rick_technology.generator_" + stateKey),
-                123, 72, 0xFFFFFFFF, false);
-        graphics.drawString(font, playerInventoryTitle, 49, inventoryLabelY, 0xFFFFFFFF, false);
+        g.fill(x + 12, y + 10, x + 15, y + 20, CYAN);
+        g.fill(x + 14, y + 88, x + 246, y + 89, 0x886ba1aa);
+        POWER.draw(g, x, y, menu.energy(), AetherCrystalGeneratorBlockEntity.capacity(), glass);
+        FUEL.draw(g, x, y, menu.burnRemaining(), menu.burnTotal(), glass);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
-        super.render(graphics, mouseX, mouseY, partialTick);
-        renderTooltip(graphics, mouseX, mouseY);
+    protected void renderLabels(GuiGraphics g, int mx, int my) {
+        int power = menu.energy(), max = AetherCrystalGeneratorBlockEntity.capacity();
+        int fuel = menu.burnRemaining(), total = menu.burnTotal();
+        g.drawString(font, title, 20, 11, TEXT);
+        var state = menu.active() ? label("generating") : fuel > 0 ? label("paused")
+                : power > 0 ? label("buffered") : label("idle");
+        int color = menu.active() ? MINT : fuel > 0 ? CYAN : AMBER;
+        int statusX = 246 - font.width(state);
+        if (ConsoleAppearance.glass())
+            GlassControls.surface(g, statusX - 12, 7, 18 + font.width(state), 16, 8, 0x799abdbf, 0xaa20343c, 0xc015252c);
+        g.fill(statusX - 7, 13, statusX - 4, 16, color);
+        g.drawString(font, state, statusX, 11, color);
+
+        g.drawString(font, Component.translatable("gui.rick_technology.energy"), 13, 31, TEXT);
+        g.drawString(font, Component.translatable("gui.rick_technology.energy_value",
+                EnergyFormat.compact(power), EnergyFormat.compact(max)), POWER.x() + 6, 31, TEXT);
+        Component amount = power > max ? label("over") : Component.literal(EnergyReadout.percent(power, max));
+        g.drawString(font, amount, 240 - font.width(amount), 31, power > max ? AMBER : TEXT);
+        g.drawString(font, label("fuel"), 13, 53, TEXT);
+        if (fuel > total) {
+            g.drawCenteredString(font, label("over"), FUEL.x() + FUEL.width() / 2, 53, AMBER);
+        } else {
+            g.drawCenteredString(font, EnergyFormat.compact(fuel) + " FE", FUEL.x() + FUEL.width() / 2, 53, TEXT);
+        }
+        Component charge = label("charge");
+        g.drawString(font, charge, 217 - font.width(charge), 53, TEXT);
+        g.drawString(font, label("rate", EnergyFormat.compact(AetherCrystalGeneratorBlockEntity.generationRate())), 13, 73, MUTED);
+        Component output = label("output", EnergyFormat.compact(AetherCrystalGeneratorBlockEntity.outputRate()));
+        g.drawString(font, output, 246 - font.width(output), 73, MUTED);
+        g.drawString(font, playerInventoryTitle, 49, 95, MUTED);
+    }
+
+    // 只折算已经入仓的燃料。满仓暂停和低负荷都会延长实际时间，不能当作关机倒计时。
+    private static Component duration(int fuel, int rate) {
+        long perSecond = 20L * Math.max(1, rate);
+        long seconds = (fuel + perSecond - 1) / perSecond;
+        return EnergyReadout.duration(seconds);
+    }
+
+    private void details(GuiGraphics g, int mx, int my, boolean fuel) {
+        int value = fuel ? menu.burnRemaining() : menu.energy();
+        int limit = fuel ? menu.burnTotal() : AetherCrystalGeneratorBlockEntity.capacity();
+        var lines = new ArrayList<Component>();
+        var heading = label(fuel ? "fuel_store" : "power_store");
+        if (value <= limit) heading.append("  " + EnergyReadout.percent(value, limit));
+        lines.add(heading.withStyle(fuel ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA));
+        lines.add(Component.literal(String.format(Locale.ROOT, "%,d / %,d FE", value, limit)));
+        if (value > limit) lines.add(label("over_hint").withStyle(ChatFormatting.GOLD));
+        if (fuel) {
+            int rate = AetherCrystalGeneratorBlockEntity.generationRate();
+            lines.add(label("duration", duration(value, rate)));
+            lines.add(label("rate", String.format(Locale.ROOT, "%,d", rate)).withStyle(ChatFormatting.GRAY));
+        } else {
+            lines.add(label("output", String.format(Locale.ROOT, "%,d", AetherCrystalGeneratorBlockEntity.outputRate()))
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        g.renderComponentTooltip(font, lines, mx, my);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float delta) {
+        if (!ConsoleAppearance.glass()) renderBackground(g);
+        super.render(g, mx, my, delta);
+        renderTooltip(g, mx, my);
+        if (!menu.getCarried().isEmpty()) return;
+        if (POWER.contains(mx - leftPos, my - topPos)) details(g, mx, my, false);
+        if (FUEL.contains(mx - leftPos, my - topPos)) details(g, mx, my, true);
     }
 }

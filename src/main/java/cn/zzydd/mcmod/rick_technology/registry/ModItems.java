@@ -27,6 +27,12 @@ public final class ModItems {
     public static final RegistryObject<Item> SUB_AETHER_CRYSTAL = simpleItem("sub_aether_crystal", Rarity.RARE);
     public static final RegistryObject<Item> SUPER_AETHER_CRYSTAL = simpleItem("super_aether_crystal", Rarity.EPIC);
 
+    public static final RegistryObject<Item> GUN_SHELL = ITEMS.register("gun_shell",
+            cn.zzydd.mcmod.rick_technology.item.GunShellItem::new);
+    public static final RegistryObject<Item> WAYPOINT_NOTE = ITEMS.register("waypoint_note",
+            cn.zzydd.mcmod.rick_technology.item.WaypointNoteItem::new);
+    public static final RegistryObject<BlockItem> GUN_CABINET = ITEMS.register("gun_cabinet",
+            () -> new cn.zzydd.mcmod.rick_technology.block.GunCabinetBlock.CabinetItem(ModBlocks.GUN_CABINET.get(),new Item.Properties()));
     public static final RegistryObject<BlockItem> AETHER_ORE = blockItem("aether_ore", ModBlocks.AETHER_ORE, new Item.Properties());
     public static final RegistryObject<BlockItem> SUB_AETHER_ORE = blockItem("sub_aether_ore", ModBlocks.SUB_AETHER_ORE, new Item.Properties());
     public static final RegistryObject<BlockItem> SUPER_AETHER_ORE = blockItem("super_aether_ore", ModBlocks.SUPER_AETHER_ORE,

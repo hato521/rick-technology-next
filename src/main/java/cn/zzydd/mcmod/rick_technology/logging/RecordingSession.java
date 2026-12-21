@@ -13,24 +13,12 @@ import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
 
-/** The logical server owns the recording. Its physical process supplies one sink per installed participant. */
+/** The logical server owns the recording. All registered sources share one local timeline. */
 @Mod.EventBusSubscriber(modid = RickPortalTechnology.MOD_ID)
 public final class RecordingSession {
-    public interface Sink {
-        void start(Path file) throws IOException;
-        void stop();
-    }
-
-    private static final Map<String, Sink> SINKS = new LinkedHashMap<>();
     private static UUID owner;
-
-    public static synchronized void register(String modId, Sink sink) {
-        SINKS.put(modId, sink);
-    }
 
     public static Path directory() {
         return FMLPaths.CONFIGDIR.get().resolve("rick_technology").resolve("log");
@@ -50,9 +38,7 @@ public final class RecordingSession {
         if (start && owner == null) {
             String id = UUID.randomUUID().toString();
             try {
-                for (var sink : SINKS.entrySet()) {
-                    sink.getValue().start(directory().resolve("recording-" + id + "-" + sink.getKey() + ".log"));
-                }
+                Diagnostics.startRecording(directory().resolve("recording-" + id + ".log"));
                 owner = player.getUUID();
             } catch (IOException | RuntimeException failure) {
                 stop();
@@ -65,8 +51,8 @@ public final class RecordingSession {
     }
 
     private static void stop() {
-        for (Sink sink : SINKS.values()) sink.stop();
-        owner = null;
+        try { Diagnostics.stopRecording(); }
+        finally { owner = null; }
     }
 
     @SubscribeEvent public static void disconnected(PlayerEvent.PlayerLoggedOutEvent event) {

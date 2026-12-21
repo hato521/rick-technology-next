@@ -47,7 +47,7 @@ public final class ModFileLog implements AutoCloseable {
         return open(directory, side, debug, clock, "RickTechnologyBase");
     }
 
-    /** Shared with the main addon. Each caller supplies its own directory and logger name. */
+    /** The process-wide writer uses one file for the base and all registered extensions. */
     public static ModFileLog open(Path directory, String side, boolean debug, Clock clock, String loggerName) throws IOException {
         if (!side.equals("client") && !side.equals("server")) throw new IllegalArgumentException("Unknown log side: "+side);
         Files.createDirectories(directory);
@@ -81,7 +81,7 @@ public final class ModFileLog implements AutoCloseable {
                 .addAttribute("charset","UTF-8")
                 .addAttribute("pattern","%d{yyyy-MM-dd HH:mm:ss.SSSXXX} ["+side+"/%t/%level] %msg%n%throwable"))
             .addComponent(builder.newComponent("Policies")
-                .addComponent(builder.newComponent("SizeBasedTriggeringPolicy").addAttribute("size","1 MB")))
+                .addComponent(builder.newComponent("SizeBasedTriggeringPolicy").addAttribute("size","2 MB")))
             .addComponent(builder.newComponent("DefaultRolloverStrategy").addAttribute("max",ARCHIVES)));
         builder.add(builder.newRootLogger(debug?Level.DEBUG:Level.ERROR).add(builder.newAppenderRef("BaseFile")));
         Configuration configuration = builder.build(false);

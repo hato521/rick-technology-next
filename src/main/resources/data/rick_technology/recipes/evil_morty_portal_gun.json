@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "rick_technology:upgrade_portal_gun",
   "category": "equipment",
   "pattern": ["EDE", "BAB", "ECE"],
   "key": {

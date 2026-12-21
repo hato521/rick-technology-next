@@ -6,6 +6,7 @@ import cn.zzydd.mcmod.rick_technology.advancement.ModAdvancements;
 import cn.zzydd.mcmod.rick_technology.api.RickTechnologyApi;
 import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle;
 import cn.zzydd.mcmod.rick_technology.api.PortalFire;
+import cn.zzydd.mcmod.rick_technology.api.PortalFire.Reason;
 import cn.zzydd.mcmod.rick_technology.api.PortalTargetCommitted;
 import cn.zzydd.mcmod.rick_technology.block.entity.SubAetherEmitterBlockEntity;
 import cn.zzydd.mcmod.rick_technology.block.entity.EmitterRedstoneMode;
@@ -48,7 +49,8 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "18";
+    // 个人单程门的通行限制和双端收尾需要两端采用同一版本。
+    private static final String PROTOCOL_VERSION = "25";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             RickPortalTechnology.id("main"),
             () -> PROTOCOL_VERSION,
@@ -126,7 +128,9 @@ public final class ModNetworking {
                 OwnedPortalsPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(id, AimPortalPayload.class, AimPortalPayload::encode, AimPortalPayload::decode,
                 AimPortalPayload::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        SnapshotPackets.register(CHANNEL, id + 1);
+        id = SnapshotPackets.register(CHANNEL, id + 1);
+        id = HistoryBookmark.register(CHANNEL, id);
+        NotePackets.register(CHANNEL, id);
     }
 
     public static SimpleChannel channel() {
@@ -262,34 +266,57 @@ public final class ModNetworking {
     }
 
     public static void fire(FirePortalPayload payload, ServerPlayer player) {
-        if (player == null || cn.zzydd.mcmod.rick_technology.portal.PortalPeek.isObserving(player)) return;
+        if (player == null) return;
         ItemStack stack = player.getItemInHand(payload.hand());
         if (!(stack.getItem() instanceof PortalGunItem gun)) return;
-        var nativeTarget = PlayerPortalTarget.saved(player, stack);
-        var intent = PortalLifecycle.post(new PortalFire.Intent(player, stack, nativeTarget));
+        var intent = PortalLifecycle.post(new PortalFire.Intent(player, stack,
+                PlayerPortalTarget.saved(player, stack), payload.hand()));
         var target = intent.target();
+        if (!intent.current()) {
+            early(intent, Reason.STALE);
+            return;
+        }
+        if (intent.rejected()) {
+            early(intent, Reason.DENIED);
+            return;
+        }
+        if (cn.zzydd.mcmod.rick_technology.portal.PortalPeek.isObserving(player)) {
+            early(intent, Reason.DENIED);
+            return;
+        }
+        if (target != null && !PortalPairService.allowsSaveRoute(gun.tier(), player.level().dimension().location(), target.dimension())) {
+            GunScreenPacket.reject(player,stack,PortalLifecycle.ScreenBlock.UNAVAILABLE);
+            player.displayClientMessage(Component.translatable("message.rick_technology.external_requires_yellow"), true);
+            early(intent, Reason.EXTERNAL_REQUIRES_YELLOW);
+            return;
+        }
+        // A repeat after consuming a temporary target can arrive with no saved panel address.
+        // Let the two actual guards decide it before emitting an unrelated missing-target notice.
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) {
+            early(intent, Reason.COOLDOWN);
+            return;
+        }
+        if (!intent.emergency() && PortalPairService.isPreparing(player)) {
+            early(intent, Reason.BUSY);
+            return;
+        }
         if (target == null) {
             GunScreenPacket.reject(player,stack,PortalLifecycle.ScreenBlock.UNAVAILABLE);
             player.displayClientMessage(Component.translatable("message.rick_technology.target_missing"), true);
+            early(intent, Reason.NO_TARGET);
             return;
         }
-        if (!PortalPairService.allowsSaveRoute(gun.tier(), player.level().dimension().location(), target.dimension())) {
-            GunScreenPacket.reject(player,stack,PortalLifecycle.ScreenBlock.UNAVAILABLE);
-            player.displayClientMessage(Component.translatable(
-                    "message.rick_technology.external_requires_yellow"), true);
-            return;
-        }
-        if (player.getCooldowns().isOnCooldown(stack.getItem())) return;
-        if (!intent.emergency() && PortalPairService.isPreparing(player)) return;
         var account = PortalLifecycle.account(stack);
         // An overload is still a firing attempt, so it must not be possible
         // without the energy and portal-fluid charge required for one shot.
         if (account.availableEnergy(stack) < gun.tier().defaultOpenEnergyCost()) {
             player.displayClientMessage(Component.translatable("message.rick_technology.energy_low"), true);
+            early(intent, Reason.NO_POWER);
             return;
         }
         if (account.availableFluid(stack) <= 0) {
             player.displayClientMessage(Component.translatable("message.rick_technology.fluid_empty"), true);
+            early(intent, Reason.NO_FLUID);
             return;
         }
         if (gun.tier() == PortalGunTier.PROTOTYPE && isPrototypeOverRange(player, target)) {
@@ -309,6 +336,7 @@ public final class ModNetworking {
                             ? Level.ExplosionInteraction.BLOCK
                             : Level.ExplosionInteraction.NONE);
             player.hurt(damageSource, 40.0F);
+            early(intent, Reason.OVERLOAD);
             return;
         }
         SubAetherInterference.Strength interference = strongestInterference(player, target);
@@ -319,37 +347,29 @@ public final class ModNetworking {
                             "§kINTERFERENCE§r")
                     : Component.translatable("message.rick_technology.interference_blocked");
             player.displayClientMessage(message, true);
+            early(intent, Reason.INTERFERENCE);
             return;
         }
-        var shotSettings = cn.zzydd.mcmod.rick_technology.portal.PortalShotSettings.capture(player, gun.tier());
-        var route = PortalLifecycle.post(new PortalFire.Route(player, stack, payload.hand()));
-        // Capture the provenance before extension routers can defer or resolve a dimension.
-        var point = target == nativeTarget && !intent.emergency() ? PlayerPortalTarget.waypoint(player,target) : null;
-        PortalPairService.OpenResult result = route.open(target, success -> asyncFireResult(player, stack, success),
-                (resolved, callback) -> {
-                    var request = new PortalLifecycle.Requested(player,stack,gun,resolved,payload.hand(),intent.emergency(),shotSettings);
-                    request.waypoint=point;
-                    return PortalPairService.open(request,callback);
-                });
-        if (result == PortalPairService.OpenResult.OPENED) {
-            player.getCooldowns().addCooldown(stack.getItem(), 10);
-            GunScreenPacket.opened(player,stack);
-            player.displayClientMessage(Component.translatable("message.rick_technology.portal_opened"), true);
-        } else if (result == PortalPairService.OpenResult.PREPARING) {
-            player.displayClientMessage(
-                    Component.translatable("message.rick_technology.portal_opened_generating"), true);
-        } else if (result == PortalPairService.OpenResult.FAILED) {
-            GunScreenPacket.reject(player,stack,PortalLifecycle.ScreenBlock.UNAVAILABLE);
-            player.displayClientMessage(Component.translatable("message.rick_technology.portal_failed"), true);
+        if (!intent.current()) {
+            early(intent, Reason.STALE);
+            return;
         }
+        var route = new PortalFire.Route(intent, payload.hand());
+        var reply = new PortalFireReply(route, gun, target, intent.emergency());
+        PortalLifecycle.post(route);
+        reply.returned(route.open(target, reply, reply));
     }
 
-    private static void asyncFireResult(ServerPlayer player, ItemStack gun, boolean success) {
-        if (success) return;
-        GunScreenPacket.reject(player,gun,PortalLifecycle.ScreenBlock.UNAVAILABLE);
-        Component notice = GunScreenPacket.failureNotice(Component.translatable("message.rick_technology.portal_failed"));
-        // The addon scopes its native failure feedback to this message call and the synchronous one in fire().
-        if (notice != null) player.displayClientMessage(notice,true);
+    /** A router can defer before a hot opening. Charge its cooldown to the original gun in
+     * either case. A cold native entrance already paid its refresh in preparePending. */
+    static void opened(ServerPlayer player, ItemStack stack) {
+        player.getCooldowns().addCooldown(stack.getItem(), 10);
+        GunScreenPacket.opened(player,stack);
+    }
+
+    private static void early(PortalFire.Intent intent, Reason reason) {
+        if (reason != Reason.COOLDOWN && reason != Reason.BUSY && reason != Reason.STALE) intent.refused();
+        PortalLifecycle.post(new PortalFire.Result(intent.player, intent.stack, intent.hand, null, reason, intent.rejected()));
     }
 
     private static boolean isPrototypeOverRange(ServerPlayer player, PortalGunData.Target target) {

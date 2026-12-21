@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rick_technology:item/waypoint_note",
+    "layer1": "rick_technology:item/waypoint_note_tab"
+  }
+}

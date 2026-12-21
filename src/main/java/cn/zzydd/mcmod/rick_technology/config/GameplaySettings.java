@@ -1,7 +1,9 @@
 package cn.zzydd.mcmod.rick_technology.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunTier;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.common.ForgeConfigSpec;
+
 import java.util.List;
 
 /** One schema for the local Forge file and for a connection-scoped read-only server snapshot. */
@@ -24,31 +26,10 @@ final class GameplaySettings {
     final ForgeConfigSpec.IntValue HISTORY_SNAPSHOT_MIB;
     final ForgeConfigSpec.ConfigValue<List<? extends String>> PORTAL_DIMENSION_BLACKLIST;
 
-    // [portalGun.blue]
-    final ForgeConfigSpec.ConfigValue<Number> BLUE_OPEN_PORTAL_PAIRS;
-    final ForgeConfigSpec.IntValue BLUE_INTERNAL_FE;
-    final ForgeConfigSpec.IntValue BLUE_INTERNAL_PORTAL_FLUID;
-    final ForgeConfigSpec.IntValue BLUE_PER_PORTAL_FE;
-    final ForgeConfigSpec.IntValue BLUE_MAX_PORTAL_DISTANCE;
-    final ForgeConfigSpec.IntValue BLUE_MAX_RANDOM_PORTAL_DISTANCE;
+    // 每个本地或连接快照各持有一套 Forge 句柄，重载后仍由 Forge 提供当前值。
+    final Gun blue, green, gold;
     final ForgeConfigSpec.BooleanValue BLUE_OVERLOAD_BREAKS_BLOCKS;
-
-    // [portalGun.green]
-    final ForgeConfigSpec.ConfigValue<Number> GREEN_OPEN_PORTAL_PAIRS;
-    final ForgeConfigSpec.IntValue GREEN_INTERNAL_FE;
-    final ForgeConfigSpec.IntValue GREEN_INTERNAL_PORTAL_FLUID;
-    final ForgeConfigSpec.IntValue GREEN_PER_PORTAL_FE;
-    final ForgeConfigSpec.IntValue GREEN_MAX_PORTAL_DISTANCE;
-    final ForgeConfigSpec.IntValue GREEN_MAX_RANDOM_PORTAL_DISTANCE;
     final ForgeConfigSpec.BooleanValue GREEN_ALLOW_CROSS_DIMENSION;
-
-    // [portalGun.gold]
-    final ForgeConfigSpec.ConfigValue<Number> GOLD_OPEN_PORTAL_PAIRS;
-    final ForgeConfigSpec.IntValue GOLD_INTERNAL_FE;
-    final ForgeConfigSpec.IntValue GOLD_INTERNAL_PORTAL_FLUID;
-    final ForgeConfigSpec.IntValue GOLD_PER_PORTAL_FE;
-    final ForgeConfigSpec.IntValue GOLD_MAX_PORTAL_DISTANCE;
-    final ForgeConfigSpec.IntValue GOLD_MAX_RANDOM_PORTAL_DISTANCE;
     final ForgeConfigSpec.BooleanValue GOLD_ALLOW_CROSS_DIMENSION;
     final ForgeConfigSpec.BooleanValue GOLD_ALLOW_BYPASSES_WORLD_BORDER;
 
@@ -59,30 +40,20 @@ final class GameplaySettings {
     final ForgeConfigSpec.DoubleValue BTC_EMERGENCY_RETURN_EXTRA_PORTAL_FLUID;
     final ForgeConfigSpec.IntValue BTC_EMERGENCY_RETURN_COOLDOWN;
 
-    // [emitter.Sub-Aether]
-    final ForgeConfigSpec.IntValue SUB_AETHER_EMITTER_INTERNAL_FE;
-    final ForgeConfigSpec.IntValue SUB_AETHER_EMITTER_MAX_RADIUS;
-    final ForgeConfigSpec.IntValue SUB_AETHER_EMITTER_STANDARD_FE;
-    final ForgeConfigSpec.EnumValue<EmitterCalculationMode> SUB_AETHER_EMITTER_MODE;
-
-    // [emitter.Super-Aether]
-    final ForgeConfigSpec.IntValue SUPER_AETHER_EMITTER_INTERNAL_FE;
-    final ForgeConfigSpec.IntValue SUPER_AETHER_EMITTER_MAX_RADIUS;
-    final ForgeConfigSpec.IntValue SUPER_AETHER_EMITTER_STANDARD_FE;
-    final ForgeConfigSpec.EnumValue<EmitterCalculationMode> SUPER_AETHER_EMITTER_MODE;
+    final Emitter subAether, superAether;
 
     // [generator.aether_crystal]
-    final ForgeConfigSpec.IntValue GENERATOR_INTERNAL_FE;
+    final ForgeConfigSpec.ConfigValue<Number> GENERATOR_INTERNAL_FE;
     final ForgeConfigSpec.IntValue GENERATOR_AETHER_CRYSTAL_MINUTES;
     final ForgeConfigSpec.IntValue GENERATOR_SUB_AETHER_CRYSTAL_MINUTES;
     final ForgeConfigSpec.IntValue GENERATOR_SUPER_AETHER_CRYSTAL_MINUTES;
-    final ForgeConfigSpec.IntValue GENERATOR_GENERATE_RATE;
-    final ForgeConfigSpec.IntValue GENERATOR_OUTPUT_RATE;
+    final ForgeConfigSpec.ConfigValue<Number> GENERATOR_GENERATE_RATE;
+    final ForgeConfigSpec.ConfigValue<Number> GENERATOR_OUTPUT_RATE;
 
     GameplaySettings() {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
 
-        debug = builder.comment("本体日志总开关。false 仅记录 ERROR、FATAL；true 同时记录 WARN、INFO、DEBUG。").define("debug", false);
+        debug = builder.comment("本机详细日志与性能采样（本体及接入的附属）。false 仅记 ERROR、FATAL，true 另记 WARN、INFO、DEBUG。手动录制期间临时开启。").define("debug", false);
 
         builder.push("portal");
         MAX_PORTAL_OPEN_SECONDS = builder
@@ -124,66 +95,21 @@ final class GameplaySettings {
                         value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
 
         builder.push("blue");
-        BLUE_OPEN_PORTAL_PAIRS = openPortalPairs(builder);
-        BLUE_INTERNAL_FE = builder
-                .comment("FE容量", "默认值：10000", "允许值：>0")
-                .defineInRange("internalFE", 10_000, 1, Integer.MAX_VALUE);
-        BLUE_INTERNAL_PORTAL_FLUID = builder
-                .comment("传送液容量(次)", "默认值：10", "允许值：1 ~ 100")
-                .defineInRange("internalPortalFluid", 10, 1, 100);
-        BLUE_PER_PORTAL_FE = builder
-                .comment("每次传送FE消耗", "默认值：1000", "允许值：>0")
-                .defineInRange("perPortalFE", 1_000, 1, Integer.MAX_VALUE);
-        BLUE_MAX_PORTAL_DISTANCE = builder
-                .comment("传送范围(过载范围)", "默认值：2000", "允许值：10 ~ 10000")
-                .defineInRange("maxPortalDistance", 2_000, 10, 10_000);
-        BLUE_MAX_RANDOM_PORTAL_DISTANCE = builder
-                .comment("随机坐标范围", "设置为0则代表在允许范围内随机传送", "默认值：0", "允许值：≥0")
-                .defineInRange("maxRandomPortalDistance", 0, 0, Integer.MAX_VALUE);
+        blue = new Gun(builder, PortalGunTier.PROTOTYPE, 100_000, 10, 10_000);
         BLUE_OVERLOAD_BREAKS_BLOCKS = builder
                 .comment("过载爆炸破坏方块", "默认值：true", "允许值：true/false")
                 .define("overloadBreaksBlocks", true);
         builder.pop();
 
         builder.push("green");
-        GREEN_OPEN_PORTAL_PAIRS = openPortalPairs(builder);
-        GREEN_INTERNAL_FE = builder
-                .comment("FE容量", "默认值：500000", "允许值：>0")
-                .defineInRange("internalFE", 500_000, 1, Integer.MAX_VALUE);
-        GREEN_INTERNAL_PORTAL_FLUID = builder
-                .comment("传送液容量(次)", "默认值：100", "允许值：1 ~ 10000")
-                .defineInRange("internalPortalFluid", 100, 1, 10_000);
-        GREEN_PER_PORTAL_FE = builder
-                .comment("每次传送FE消耗", "默认值：500", "允许值：>0")
-                .defineInRange("perPortalFE", 500, 1, Integer.MAX_VALUE);
-        GREEN_MAX_PORTAL_DISTANCE = builder
-                .comment("传送范围", "设置为0则代表没有限制，即世界边界之内", "默认值：0", "允许值：≥0")
-                .defineInRange("maxPortalDistance", 0, 0, Integer.MAX_VALUE);
-        GREEN_MAX_RANDOM_PORTAL_DISTANCE = builder
-                .comment("随机坐标范围", "设置为0则代表在允许范围内随机传送", "默认值：0", "允许值：≥0")
-                .defineInRange("maxRandomPortalDistance", 0, 0, Integer.MAX_VALUE);
+        green = new Gun(builder, PortalGunTier.RICK, 1_000_000, 100, 5_000);
         GREEN_ALLOW_CROSS_DIMENSION = builder
                 .comment("允许跨维度传送", "默认值：true", "允许值：true/false")
                 .define("allowCrossDimension", true);
         builder.pop();
 
         builder.push("gold");
-        GOLD_OPEN_PORTAL_PAIRS = openPortalPairs(builder);
-        GOLD_INTERNAL_FE = builder
-                .comment("FE容量", "默认值：1000000", "允许值：>0")
-                .defineInRange("internalFE", 1_000_000, 1, Integer.MAX_VALUE);
-        GOLD_INTERNAL_PORTAL_FLUID = builder
-                .comment("传送液容量(次)", "默认值：150", "允许值：1 ~ 10000")
-                .defineInRange("internalPortalFluid", 150, 1, 10_000);
-        GOLD_PER_PORTAL_FE = builder
-                .comment("每次传送FE消耗", "默认值：1500", "允许值：>0")
-                .defineInRange("perPortalFE", 1_500, 1, Integer.MAX_VALUE);
-        GOLD_MAX_PORTAL_DISTANCE = builder
-                .comment("传送范围", "设置为0则代表没有限制", "默认值：0", "允许值：≥0")
-                .defineInRange("maxPortalDistance", 0, 0, Integer.MAX_VALUE);
-        GOLD_MAX_RANDOM_PORTAL_DISTANCE = builder
-                .comment("随机坐标范围", "设置为0则代表在允许范围内随机传送", "默认值：0", "允许值：≥0")
-                .defineInRange("maxRandomPortalDistance", 0, 0, Integer.MAX_VALUE);
+        gold = new Gun(builder, PortalGunTier.EVIL_MORTY, 2_400_000, 150, 8_000);
         GOLD_ALLOW_CROSS_DIMENSION = builder
                 .comment("允许跨维度传送", "默认值：true", "允许值：true/false")
                 .define("allowCrossDimension", true);
@@ -212,44 +138,13 @@ final class GameplaySettings {
         builder.pop();
 
         builder.push("emitter");
-        builder.push("Sub-Aether");
-        SUB_AETHER_EMITTER_INTERNAL_FE = builder
-                .comment("FE容量", "默认值：2000000", "允许值：>0")
-                .defineInRange("internalFE", 2_000_000, 1, Integer.MAX_VALUE);
-        SUB_AETHER_EMITTER_MAX_RADIUS = builder
-                .comment("最大发射半径", "默认值：1000", "允许值：8 ~ 5000")
-                .defineInRange("maxRadius", 1_000, 8, 5_000);
-        SUB_AETHER_EMITTER_STANDARD_FE = builder
-                .comment("FE消耗基准", "基准为16格半径下每tick消耗，具体消耗将根据基准和距离进行计算", "默认值：32", "允许值：>0")
-                .defineInRange("standardPerTickFE", 32, 1, Integer.MAX_VALUE);
-        SUB_AETHER_EMITTER_MODE = builder
-                .comment("能耗计算方式", "倍数计算模式(Multiple)，若基准距离N能耗是X，则2N距离能耗为2X，以此类推",
-                        "指数计算模式(Exponent)，若基准距离N能耗是X，则2N距离能耗为X²，以此类推", "默认值：Exponent", "允许值：Multiple, Exponent")
-                .defineEnum("calculationMode", EmitterCalculationMode.EXPONENT);
-        builder.pop();
-
-        builder.push("Super-Aether");
-        SUPER_AETHER_EMITTER_INTERNAL_FE = builder
-                .comment("FE容量", "默认值：100000000", "允许值：>0")
-                .defineInRange("internalFE", 100_000_000, 1, Integer.MAX_VALUE);
-        SUPER_AETHER_EMITTER_MAX_RADIUS = builder
-                .comment("最大发射半径", "默认值：5000", "允许值：8 ~ 10000")
-                .defineInRange("maxRadius", 5_000, 8, 10_000);
-        SUPER_AETHER_EMITTER_STANDARD_FE = builder
-                .comment("FE消耗基准", "基准为16格半径下每tick消耗，具体消耗将根据基准和距离进行计算", "默认值：64", "允许值：>0")
-                .defineInRange("standardPerTickFE", 64, 1, Integer.MAX_VALUE);
-        SUPER_AETHER_EMITTER_MODE = builder
-                .comment("能耗计算方式", "倍数计算模式(Multiple)，若基准距离N能耗是X，则2N距离能耗为2X，以此类推",
-                        "指数计算模式(Exponent)，若基准距离N能耗是X，则2N距离能耗为X²，以此类推", "默认值：Exponent", "允许值：Multiple, Exponent")
-                .defineEnum("calculationMode", EmitterCalculationMode.EXPONENT);
-        builder.pop();
+        subAether = new Emitter(builder, "Sub-Aether", 2_000_000, 1_000, 5_000, 32);
+        superAether = new Emitter(builder, "Super-Aether", 100_000_000, 5_000, 10_000, 64);
         builder.pop();
 
         builder.push("generator");
         builder.push("aether_crystal");
-        GENERATOR_INTERNAL_FE = builder
-                .comment("FE容量", "默认值：2000000", "允许值：>0")
-                .defineInRange("internalFE", 2_000_000, 1, Integer.MAX_VALUE);
+        GENERATOR_INTERNAL_FE = capacity(builder, 5_000_000);
         GENERATOR_AETHER_CRYSTAL_MINUTES = builder
                 .comment("以太晶体发电时长(分钟)", "默认值：10", "允许值：1 ~ 1200")
                 .defineInRange("aetherCrystalEnergy", 10, 1, 1200);
@@ -259,16 +154,68 @@ final class GameplaySettings {
         GENERATOR_SUPER_AETHER_CRYSTAL_MINUTES = builder
                 .comment("超以太晶体发电时长(分钟)", "默认值：120", "允许值：1 ~ 1200")
                 .defineInRange("superAetherCrystalEnergy", 120, 1, 1200);
-        GENERATOR_GENERATE_RATE = builder
-                .comment("发电速率(FE/tick)", "默认值：500", "允许值：>0")
-                .defineInRange("generateRate", 500, 1, Integer.MAX_VALUE);
-        GENERATOR_OUTPUT_RATE = builder
-                .comment("输出速率(FE/tick)", "默认值：500", "允许值：>0")
-                .defineInRange("outputRate", 500, 1, Integer.MAX_VALUE);
+        GENERATOR_GENERATE_RATE = positiveFE(builder, "generateRate", "发电速率(FE/tick)", 500);
+        GENERATOR_OUTPUT_RATE = positiveFE(builder, "outputRate", "输出速率(FE/tick)", 500);
         builder.pop();
         builder.pop();
 
         spec = builder.build();
+    }
+
+    private static ForgeConfigSpec.ConfigValue<Number> capacity(ForgeConfigSpec.Builder builder, int fe) {
+        return positiveFE(builder, "internalFE", "FE容量", fe);
+    }
+
+    // Forge 的范围校正会把越界数值夹到上下限。枪和设备的 FE 按项回退，旧版合法值始终由服主决定。
+    private static ForgeConfigSpec.ConfigValue<Number> positiveFE(
+            ForgeConfigSpec.Builder builder, String key, String description, int fallback) {
+        return builder.comment(description, "默认值：" + fallback, "允许值：1 ~ 2147483647（整数）")
+                .define(key, (Number) fallback, value -> value instanceof Integer n && n > 0
+                        || value instanceof Long l && l > 0 && l <= Integer.MAX_VALUE);
+    }
+
+    static final class Gun {
+        final ForgeConfigSpec.ConfigValue<Number> openPairs;
+        final ForgeConfigSpec.ConfigValue<Number> energy, perPortalFE;
+        final ForgeConfigSpec.IntValue fluid, maxDistance, randomDistance;
+
+        Gun(ForgeConfigSpec.Builder builder, PortalGunTier tier, int fe, int uses, int cost) {
+            openPairs = openPortalPairs(builder);
+            energy = capacity(builder, fe);
+            int limit = tier == PortalGunTier.PROTOTYPE ? 100 : 10_000;
+            fluid = builder.comment("传送液容量(次)", "默认值：" + uses, "允许值：1 ~ " + limit)
+                    .defineInRange("internalPortalFluid", uses, 1, limit);
+            perPortalFE = positiveFE(builder, "perPortalFE", "每次传送FE消耗", cost);
+            // 蓝枪的范围决定过载。绿黄枪的 0 都表示不限距离，但只有黄枪能越过边界。
+            if (tier == PortalGunTier.PROTOTYPE) {
+                maxDistance = builder.comment("传送范围(过载范围)", "默认值：2000", "允许值：10 ~ 10000")
+                        .defineInRange("maxPortalDistance", 2_000, 10, 10_000);
+            } else {
+                String unlimited = tier == PortalGunTier.RICK ? "设置为0则代表没有限制，即世界边界之内" : "设置为0则代表没有限制";
+                maxDistance = builder.comment("传送范围", unlimited, "默认值：0", "允许值：≥0")
+                        .defineInRange("maxPortalDistance", 0, 0, Integer.MAX_VALUE);
+            }
+            randomDistance = builder.comment("随机坐标范围", "设置为0则代表在允许范围内随机传送", "默认值：0", "允许值：≥0")
+                    .defineInRange("maxRandomPortalDistance", 0, 0, Integer.MAX_VALUE);
+        }
+    }
+
+    static final class Emitter {
+        final ForgeConfigSpec.IntValue maxRadius;
+        final ForgeConfigSpec.ConfigValue<Number> energy, standardFE;
+        final ForgeConfigSpec.EnumValue<EmitterCalculationMode> mode;
+
+        Emitter(ForgeConfigSpec.Builder builder, String group, int fe, int radius, int limit, int cost) {
+            builder.push(group);
+            energy = capacity(builder, fe);
+            maxRadius = builder.comment("最大发射半径", "默认值：" + radius, "允许值：8 ~ " + limit)
+                    .defineInRange("maxRadius", radius, 8, limit);
+            standardFE = positiveFE(builder, "standardPerTickFE", "半径16格时的基准耗电量(FE/tick)", cost);
+            mode = builder.comment("能耗计算方式", "倍数计算模式(Multiple)，若基准距离N能耗是X，则2N距离能耗为2X，以此类推",
+                            "平方计算模式(Exponent)，若基准半径能耗为X，则2倍半径能耗为4X，以此类推", "默认值：Exponent", "允许值：Multiple, Exponent")
+                    .defineEnum("calculationMode", EmitterCalculationMode.EXPONENT);
+            builder.pop();
+        }
     }
 
     private static ForgeConfigSpec.ConfigValue<Number> openPortalPairs(ForgeConfigSpec.Builder builder) {

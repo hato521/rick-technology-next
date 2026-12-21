@@ -16,7 +16,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 
-/** One server-selected page for the holder and everyone tracking that player. No private target data. */
+/** One server-selected page. HeldGunDisplays splits private holder timers from tracker packets. */
 public record GunScreenPacket(UUID owner, int entityId, InteractionHand hand, int slot, int equipChoice, Page page) {
     private static final WeakHashMap<ServerPlayer,Object> OPENING_COOLDOWN=new WeakHashMap<>();
 

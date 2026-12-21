@@ -5,6 +5,7 @@ in vec4 Color;
 in vec3 Normal;
 uniform mat4 ModelViewMat, ProjMat;
 uniform int Part;
+uniform int Cylinder;
 uniform float Time, FoldCycle, Ages[9], Seeds[9];
 out vec3 local, eye, eyeNormal;
 out vec4 pigment;
@@ -16,11 +17,12 @@ vec3 centre() {
          .89+.010*sin(35.*Time+1.4), .010*sin(43.*Time+.8));
 }
 float wall(float y) {
+    if(Cylinder!=0)return .68;
     float h=max(0.,y-1.38);
     return sqrt(max(.014,.68*.68-h*h));
 }
 vec3 inside(vec3 p,float margin) {
-    p.y=clamp(p.y,.117,1.999);
+    p.y=clamp(p.y,.117,Cylinder!=0?1.84:1.999);
     p.xz*=min(1.,(wall(p.y)-margin)/max(.001,length(p.xz)));
     return p;
 }

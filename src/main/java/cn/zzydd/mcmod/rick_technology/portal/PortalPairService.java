@@ -8,6 +8,7 @@ import cn.zzydd.mcmod.rick_technology.api.RickTechnologyApi;
 import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle;
 import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.*;
 import cn.zzydd.mcmod.rick_technology.api.PortalFire;
+import cn.zzydd.mcmod.rick_technology.api.PortalFire.Reason;
 import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
 import cn.zzydd.mcmod.rick_technology.config.ServerConfig.PortalPairLimits;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
@@ -18,6 +19,7 @@ import cn.zzydd.mcmod.rick_technology.world.SubAetherInterference;
 import cn.zzydd.mcmod.rick_technology.registry.ModEntities;
 import cn.zzydd.mcmod.rick_technology.history.PortalHistoryEntry;
 import cn.zzydd.mcmod.rick_technology.history.PortalHistoryStore;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -25,6 +27,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -48,6 +51,39 @@ import static cn.zzydd.mcmod.rick_technology.portal.PortalPlacementRules.*;
 public final class PortalPairService {
     private static final Map<MinecraftServer, RuntimeState> STATES = new IdentityHashMap<>();
 
+    /**
+     * Request one non-persistent, one-way trip between two mounted levels. Server thread only.
+     * A true result accepts preparation, not travel. One outstanding contract per traveller.
+     * No gun, history, regular quota, yellow privileges or shot receipt is involved.
+     */
+    public static boolean openPersonal(ServerPlayer traveller, ServerLevel destination, net.minecraft.core.BlockPos feet,
+                                       int duration, PersonalPassage.Terms terms) {
+        if (!traveller.server.isSameThread() || duration < 1 || duration > 1200 || terms == null) return false;
+        RuntimeState runtime = state(traveller.server);
+        if (!runtime.active || runtime.personal.containsKey(traveller.getUUID())) return false;
+        var passage = new PersonalPassage(traveller, destination, feet, duration, terms);
+        if (runtime.personal.putIfAbsent(traveller.getUUID(), passage) != null) return false;
+        if (passage.start()) return true;
+        runtime.personal.remove(traveller.getUUID(), passage);
+        return false;
+    }
+
+    /** Called only by the final Forge travel gate. Non-participating travel is unaffected. */
+    public static boolean permitsTransition(ServerPlayer player, ServerLevel destination,
+                                             net.minecraftforge.common.util.ITeleporter carrier) {
+        var runtime = STATES.get(player.server);
+        var passage = runtime == null ? null : runtime.personal.get(player.getUUID());
+        return passage == null || passage.permitsTransition(player, destination, carrier);
+    }
+
+    /** A dimension key can change before the receiving level accepts the player.
+     * Inventory observers must not settle a failed admission or its rollback. */
+    public static boolean awaitingPersonalArrival(ServerPlayer player) {
+        var runtime = STATES.get(player.server);
+        var passage = runtime == null ? null : runtime.personal.get(player.getUUID());
+        return passage != null && passage.awaitingArrival(player);
+    }
+
     public static OpenResult open(ServerPlayer player, ItemStack gunStack, PortalGunItem gun,
                                   PortalGunData.Target target, InteractionHand hand,
                                   Consumer<Boolean> asynchronousResult) {
@@ -55,11 +91,17 @@ public final class PortalPairService {
     }
 
     public static OpenResult open(Requested request, Consumer<Boolean> asynchronousResult) {
-        PortalLifecycle.post(request);
-        OpenResult result = request.rejected() ? OpenResult.FAILED
-                : request.run(() -> openRequested(request, asynchronousResult));
-        if (result != OpenResult.PREPARING) PortalLifecycle.post(new Finished(request, result == OpenResult.OPENED));
-        return result;
+        OpenResult result = OpenResult.FAILED;
+        try {
+            PortalLifecycle.post(request);
+            if (!request.selected.equals(request.target)) request.waypoint = null;
+            if (!request.rejected() && request.current()) result = request.run(() -> openRequested(request, asynchronousResult));
+            return result;
+        } finally {
+            // An accepted cold request owns its own finalizer. Synchronous listeners can
+            // reserve a destination even when a later extension fails before opening it.
+            if (result != OpenResult.PREPARING) request.finish(result == OpenResult.OPENED);
+        }
     }
 
     /** BTC owns external addresses. Check both ends again after an extension resolves its route. */
@@ -76,15 +118,14 @@ public final class PortalPairService {
         PortalGunData.Target target = request.target;
         MinecraftServer server = player.server;
         RuntimeState runtime = state(server);
-        if (!runtime.active || isPreparing(player) && !request.emergency) return OpenResult.FAILED;
+        if (!runtime.active) return refused(request, Reason.CANCELLED);
+        if (isPreparing(player) && !request.emergency) return refused(request, Reason.BUSY);
         ServerLevel sourceLevel = (ServerLevel) player.level();
         ResourceKey<Level> targetKey = ResourceKey.create(Registries.DIMENSION, target.dimension());
-        if (!allowsSaveRoute(gun.tier(), sourceLevel.dimension().location(), target.dimension())) {
-            return OpenResult.FAILED;
-        }
-        if (!ServerConfig.allowsPortalDimensions(gun.tier(), sourceLevel.dimension(), targetKey)) {
-            return OpenResult.FAILED;
-        }
+        if (!allowsSaveRoute(gun.tier(), sourceLevel.dimension().location(), target.dimension()))
+            return refused(request, Reason.EXTERNAL_REQUIRES_YELLOW);
+        if (!ServerConfig.allowsPortalDimensions(gun.tier(), sourceLevel.dimension(), targetKey))
+            return refused(request, Reason.DENIED);
 
         var initial = PortalLifecycle.post(new InitialPlacement(request,
                 PortalPlacementService.source(player, PlayerPortalTarget.distance(player)),
@@ -106,12 +147,15 @@ public final class PortalPairService {
             return OpenResult.FAILED;
         }
 
+        if (!request.current()) return refused(request, Reason.STALE);
         if (request.emergency) {
             // The request has a real carried gun, accepted route and valid entrance. Close the
             // old rescue even if destination preparation or final placement afterwards fails.
-            if (!ownsExactStack(player, gunStack) || gunStack.getItem() != gun
-                    || !canPay(request, PortalLifecycle.account(gunStack))) return OpenResult.FAILED;
+            if (!ownsExactStack(player, gunStack) || gunStack.getItem() != gun) return refused(request, Reason.STALE);
+            if (!canPay(request, PortalLifecycle.account(gunStack)) || !request.current()) return OpenResult.FAILED;
+            request.acceptEmergency();
             replaceEmergency(runtime, player);
+            if (!request.current()) return refused(request, Reason.STALE);
             PortalLifecycle.post(new EmergencyAccepted(request));
         }
 
@@ -122,7 +166,7 @@ public final class PortalPairService {
             // background while the entrance portal plays its opening animation.
             CompletableFuture<Boolean> dimensionPreparation =
                     RickTechnologyApi.prepareExternalDimension(server, target.dimension());
-            if (dimensionPreparation == null) return OpenResult.FAILED;
+            if (dimensionPreparation == null) return refused(request, Reason.PREPARATION_FAILED);
             return preparePending(request, asynchronousResult,
                     sourceLevel, targetKey, sourcePlacement, targetPlacement, style,
                     dimensionPreparation, null);
@@ -163,10 +207,11 @@ public final class PortalPairService {
                 .blocks(request.gun.tier().bypassesInterference())) {
             cn.zzydd.mcmod.rick_technology.network.GunScreenPacket.reject(player,request.stack,PortalLifecycle.ScreenBlock.JAMMED);
             if (chunkPreparation != null) chunkPreparation.cancel();
-            return OpenResult.FAILED;
+            return refused(request, Reason.INTERFERENCE);
         }
         PendingPair pair = createPendingPair(request, source, sourceLevel, style);
-        if (pair == null) {
+        if (pair == null || !request.current()) {
+            if (pair != null) cancelPendingPair(pair);
             if (chunkPreparation != null) chunkPreparation.cancel();
             return OpenResult.FAILED;
         }
@@ -198,9 +243,9 @@ public final class PortalPairService {
             boolean opened = false;
             try {
                 if (!isCurrent(player.server, runtime)) return;
-                if (runtime.pendingOpenByOwner.get(player.getUUID()) == pending
-                        && error == null && !Boolean.FALSE.equals(value)) {
-                    opened = request.run(() -> resumePending(request, pair, sourceLevel, targetKey, source, destination, style));
+                if (runtime.pendingOpenByOwner.get(player.getUUID()) == pending && request.current()) {
+                    if (error != null || Boolean.FALSE.equals(value)) request.reject(Reason.PREPARATION_FAILED);
+                    else opened = request.run(() -> resumePending(request, pair, sourceLevel, targetKey, source, destination, style));
                 }
             } finally {
                 if (isCurrent(player.server, runtime)) {
@@ -212,11 +257,14 @@ public final class PortalPairService {
                     // and cancellation converge during this continuation.
                     var job = runtime.chunkPreparationByPair.remove(request.id);
                     if (job != null) job.releaseTickets();
-                    PortalLifecycle.post(new Finished(request, opened));
+                    boolean cancelled = !current || wait.isCancelled();
+                    if (cancelled && !opened) request.reject(Reason.CANCELLED);
+                    request.finish(opened);
                     if (player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
-                        // A cancelled entrance must not replace the restored page with a late failure reply.
-                        cn.zzydd.mcmod.rick_technology.network.GunScreenPacket.finishReply(!current || wait.isCancelled(),asynchronousResult,opened,
-                                preparationMessage(error,targetKey));
+                        // A Finished listener can supersede this shot. Keep the old callback for cleanup.
+                        boolean silent = cancelled || !request.current() || request.finished().reason == Reason.STALE;
+                        cn.zzydd.mcmod.rick_technology.network.GunScreenPacket.finishReply(silent, asynchronousResult,
+                                opened, silent ? null : preparationMessage(error,targetKey));
                     }
                 }
             }
@@ -245,12 +293,19 @@ public final class PortalPairService {
         ServerPlayer player = request.player;
         if (player.server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.level() != from
                 || !ownsExactStack(player, request.stack) || request.stack.getItem() != request.gun
-                || !canContinue(pair.sourcePortal())) return false;
-        var validation = PortalLifecycle.post(new PortalFire.Revalidate(request,
-                PlayerPortalTarget.target(player, request.stack, from.dimension().location())));
+                || !canContinue(pair.sourcePortal())) {
+            request.reject(Reason.STALE);
+            return false;
+        }
+        var readback = PlayerPortalTarget.target(player, request.stack, from.dimension().location());
+        var validation = PortalLifecycle.post(new PortalFire.Revalidate(request, readback));
+        if (!request.matchesSelection(validation.current, readback)) {
+            request.reject(Reason.STALE);
+            return false;
+        }
         ServerLevel to = player.server.getLevel(key);
-        return request.selected.equals(validation.current) && to != null
-                && ready(request, source, destination, from, to, style, pair);
+        if (to == null) request.reject(Reason.PREPARATION_FAILED);
+        return to != null && ready(request, source, destination, from, to, style, pair);
     }
 
     private static boolean ready(Requested request, PortalPlacementService.Placement source,
@@ -258,10 +313,12 @@ public final class PortalPairService {
             PortalStyle style, @Nullable PendingPair pending) {
         var resolved = PortalLifecycle.post(new PreparingDestination(request, from, to, source, destination, pending != null));
         Account account = PortalLifecycle.account(request.stack);
-        if (resolved.rejected() || !resolved.target.dimension().equals(to.dimension().location())
+        if (resolved.rejected()) request.reject();
+        if (!request.current() || request.rejected() || !resolved.target.dimension().equals(to.dimension().location())
                 || !canPay(request, account)
                 || !withinWorld(to, resolved.destination, style)) return false;
         if (isInterfered(from, source, to, resolved.destination, request.gun.tier().bypassesInterference())) {
+            request.reject(Reason.INTERFERENCE);
             cn.zzydd.mcmod.rick_technology.network.GunScreenPacket.reject(request.player,request.stack,PortalLifecycle.ScreenBlock.JAMMED);
             return false;
         }
@@ -269,9 +326,16 @@ public final class PortalPairService {
                 : completePendingPair(request, account, pending, to, resolved.destination, style);
     }
 
+    private static OpenResult refused(Requested request, Reason reason) {
+        request.reject(reason);
+        return OpenResult.FAILED;
+    }
+
     private static boolean canPay(Requested request, Account account) {
-        return account.availableEnergy(request.stack) >= request.gun.tier().defaultOpenEnergyCost()
-                && account.availableFluid(request.stack) > 0;
+        if (account.availableEnergy(request.stack) < request.gun.tier().defaultOpenEnergyCost())
+            request.reject(Reason.NO_POWER);
+        else if (account.availableFluid(request.stack) <= 0) request.reject(Reason.NO_FLUID);
+        return !request.rejected();
     }
 
     private static boolean canContinue(PortalEntity portal) {
@@ -282,7 +346,8 @@ public final class PortalPairService {
     private static boolean addDestination(Requested request, ServerLevel level, PortalEntity portal,
             ServerLevel from, PortalPlacementService.Placement source, PortalStyle style) {
         var ticketed = PortalLifecycle.post(new TicketedDestination(request, portal));
-        if (ticketed.rejected()) return false;
+        if (ticketed.rejected()) request.reject();
+        if (request.rejected() || !request.current()) return false;
         var corrected = ticketed.placement;
         if (!corrected.center().equals(portal.position())) {
             if (corrected.normal() != portal.normal() || !withinWorld(level, corrected, style)) return false;
@@ -293,6 +358,7 @@ public final class PortalPairService {
                 if (!corrected.equals(PortalPlacementService.atInnerWall(centered))) return false;
             }
             if (isInterfered(from, source, level, corrected, request.gun.tier().bypassesInterference())) {
+                request.reject(Reason.INTERFERENCE);
                 cn.zzydd.mcmod.rick_technology.network.GunScreenPacket.reject(request.player,request.stack,PortalLifecycle.ScreenBlock.JAMMED);
                 return false;
             }
@@ -306,6 +372,48 @@ public final class PortalPairService {
             if (player.getInventory().getItem(slot) == expected) return true;
         }
         return false;
+    }
+
+    // 只由本次开枪的真实入口登记。冷入口在准备时就开始计时，提交、重载和返程均不重新授权。
+    private record FloorShot(PortalEntity source, long started) {
+        boolean valid(ServerPlayer owner) {
+            // 附属陷阱由实际通行开关拦截，不能按倒计时或显示图标推断能否通过。
+            return !source.isRemoved() && !source.pairSealed()
+                    && source.phase() != PortalEntity.PHASE_CLOSING && source.phase() != PortalEntity.PHASE_REWINDING_CLOSE
+                    && source.level() == owner.level() && source.level().getGameTime() - started < 200
+                    && !owner.isRemoved() && owner.onGround() && PortalPeekContact.walking(owner)
+                    && !owner.isShiftKeyDown() && !PortalPeek.isObserving(owner) && source.coversFloor(owner.position());
+        }
+    }
+
+    private static void rememberFloorShot(Requested request, PortalEntity source) {
+        var owner = request.player;
+        var shots = state(owner.server).floorShots;
+        shots.remove(owner);
+        if (request.emergency || source.normal() != Direction.UP) return;
+        var shot = new FloorShot(source, source.level().getGameTime());
+        if (!shot.valid(owner) || (PortalPeek.keys(owner) & PortalPeek.SNEAK) != 0) return;
+        shots.put(owner, shot);
+        cn.zzydd.mcmod.rick_technology.Diagnostics.debug("PORTAL_FLOOR_SHOT pair={} player={}", source.pairId(), owner.getUUID());
+    }
+
+    static void cancelFloorShot(ServerPlayer player) {
+        var runtime = STATES.get(player.server);
+        if (runtime == null) return;
+        var shot = runtime.floorShots.remove(player);
+        if (shot != null) shot.source.finishFloorStep(player);
+    }
+
+    @Nullable
+    static PortalEntity takeFloorShot(ServerPlayer player) {
+        var runtime = STATES.get(player.server);
+        var shot = runtime == null ? null : runtime.floorShots.get(player);
+        if (shot == null) return null;
+        boolean valid = shot.valid(player);
+        if (valid && !(shot.source.transmissionEnabled() && shot.source.standsOnFloor(player))) return null;
+        // 先消费再走普通通行裁决，避免回调重入或被拒后稍晚突然吸人。
+        runtime.floorShots.remove(player);
+        return valid ? shot.source : null;
     }
 
     @Nullable
@@ -333,6 +441,7 @@ public final class PortalPairService {
             sourcePortal.releaseTicket();
             return null;
         }
+        rememberFloorShot(request, sourcePortal);
         SnapshotServer.entrance(request,sourcePortal);
         SnapshotServer.staged(player,sourcePortal);
         PortalVisuals.fired(request, sourcePortal);
@@ -359,7 +468,7 @@ public final class PortalPairService {
             targetPortal.releaseTicket();
             return false;
         }
-        if (!canCommit(sourcePortal, targetPortal)) {
+        if (!canCommit(sourcePortal, targetPortal) || !payableAtCommit(request, account, sourcePortal)) {
             targetPortal.discard();
             return false;
         }
@@ -378,9 +487,26 @@ public final class PortalPairService {
         }
     }
 
-    private static boolean canCommit(PortalEntity source, PortalEntity destination) {
+    static boolean canCommit(PortalEntity source, PortalEntity destination) {
         return canContinue(source) && canContinue(destination)
                 && partner(source) == destination && partner(destination) == source;
+    }
+
+    private static boolean payableAtCommit(Requested request, Account account, PortalEntity source) {
+        // Both the ticketed-placement hook and Forge's entity join can spend or move the
+        // original stack. Hot and pending shots must pass this same final check.
+        var player = request.player;
+        boolean valid = request.current() && player.isAlive() && !player.isRemoved() && player.level() == source.level()
+                && request.stack.getItem() == request.gun && ownsExactStack(player, request.stack);
+        if (!valid) request.reject(Reason.STALE);
+        else if (!account.canCommit(request)) {
+            // A changed quote can be a resource shortfall or a separate account veto.
+            if (canPay(request, account)) request.reject();
+            valid = false;
+        } else valid = request.current() && !request.rejected();
+        if (!valid) cn.zzydd.mcmod.rick_technology.Diagnostics.debug(
+                "PORTAL_COMMIT_REJECTED pair={} owner={}", request.id, player.getUUID());
+        return valid;
     }
 
     private static boolean createPair(Requested request, Account account,
@@ -416,12 +542,13 @@ public final class PortalPairService {
         boolean sourceAdded = sourceLevel.addFreshEntity(sourcePortal);
         boolean targetAdded = sourceAdded && canContinue(sourcePortal)
                 && addDestination(request, targetLevel, targetPortal, sourceLevel, sourcePlacement, style);
-        if (!targetAdded || !canCommit(sourcePortal, targetPortal)) {
+        if (!targetAdded || !canCommit(sourcePortal, targetPortal) || !payableAtCommit(request, account, sourcePortal)) {
             if (sourceAdded) sourcePortal.discard(); else sourcePortal.releaseTicket();
             if (targetAdded) targetPortal.discard(); else targetPortal.releaseTicket();
             return false;
         }
 
+        rememberFloorShot(request, sourcePortal);
         SnapshotServer.entrance(request,sourcePortal);
         commit(request, account, style, sourcePortal, targetPortal,
                 PortalHistoryEntry.opened(pairId, sourceLevel.dimension().location(), sourcePlacement, target, style),false);
@@ -444,7 +571,8 @@ public final class PortalPairService {
         PortalHistoryStore.record(player, PortalLifecycle.post(new RecordingHistory(request, history)).entry);
         SnapshotServer.committed(player,source,staged);
         if (request.emergency) source.armEmergencyEntrance();
-        PortalLifecycle.post(new Ready(request, source, destination));
+        var ready = PortalLifecycle.post(new Ready(request, source, destination));
+        destination.initialOverlap = ready.initialOverlap();
         // Charge, link, and extension policies are settled. A cold entrance can already be
         // fully visible while its just-created destination is still in the muzzle-flight phase.
         refreshTransmissionState(source);
@@ -529,8 +657,13 @@ public final class PortalPairService {
 
     /** Returns only portals from the small set of chunk buckets touched by an entity's swept bounds. */
     public static List<PortalEntity> nearbyPortals(ServerLevel level, AABB sweptBounds) {
+        return nearbyPortals(level, sweptBounds, null);
+    }
+
+    // Only an actual movement sweep consumes initial overlap. Ray/weapon queries stay read-only.
+    static List<PortalEntity> nearbyPortals(ServerLevel level, AABB sweptBounds, @Nullable Entity mover) {
         RuntimeState runtime = STATES.get(level.getServer());
-        return runtime == null || !runtime.active ? List.of() : runtime.endpoints.nearby(level, sweptBounds.inflate(.6));
+        return runtime == null || !runtime.active ? List.of() : runtime.endpoints.nearby(level, sweptBounds.inflate(.6), mover);
     }
 
     public static boolean hasLoadedPortals(ServerLevel level) {
@@ -661,18 +794,30 @@ public final class PortalPairService {
             PortalPairLimits configured = ServerConfig.portalPairLimits();
             for (UUID ownerId : restored) trimOwner(server, runtime, ownerId, configured);
         }
-        for (PendingOpen pending : List.copyOf(runtime.pendingOpenByOwner.values())) {
-            var r = pending.request();
-            if (server.getPlayerList().getPlayer(r.player.getUUID()) != r.player || !r.player.isAlive()
-                    || !ownsExactStack(r.player, r.stack))
-                beginClosing(server, r.id, null, CloseReason.CANCELLED);
+        // Callbacks can change either queue. Check each just before taking its own snapshot.
+        if (!runtime.pendingOpenByOwner.isEmpty()) {
+            for (PendingOpen pending : List.copyOf(runtime.pendingOpenByOwner.values())) {
+                var r = pending.request();
+                if (server.getPlayerList().getPlayer(r.player.getUUID()) != r.player || !r.player.isAlive()
+                        || !ownsExactStack(r.player, r.stack))
+                    beginClosing(server, r.id, null, CloseReason.CANCELLED);
+            }
         }
-        for (PortalChunkPreparation pending : List.copyOf(runtime.chunkPreparationByPair.values())) {
-            pending.tick();
+        if (!runtime.chunkPreparationByPair.isEmpty()) {
+            for (PortalChunkPreparation pending : List.copyOf(runtime.chunkPreparationByPair.values())) {
+                pending.tick();
+            }
         }
+        if (!runtime.floorShots.isEmpty())
+            runtime.floorShots.entrySet().removeIf(e -> !e.getValue().valid(e.getKey()));
         runtime.closures.preparePeekProtection();
         for (PortalEntity portal : runtime.endpoints.loaded()) {
             portal.tickServerLifecycle();
+        }
+        if (!runtime.personal.isEmpty()) {
+            for (PersonalPassage passage : List.copyOf(runtime.personal.values())) {
+                if (!passage.tick()) runtime.personal.remove(passage.travellerId(), passage);
+            }
         }
         runtime.closures.settleFinished(server);
     }
@@ -681,6 +826,15 @@ public final class PortalPairService {
         if (!(portal.level() instanceof ServerLevel level)) return false;
         RuntimeState runtime = STATES.get(level.getServer());
         return runtime != null && runtime.closures.tracks(portal.pairId());
+    }
+
+    static boolean tracked(PortalEntity portal) {
+        return endpoint(portal.getServer(), portal.level().dimension().location(), portal.getUUID()) == portal;
+    }
+
+    static void finishPersonal(PortalEntity source) {
+        RuntimeState runtime = STATES.get(source.getServer());
+        if (runtime != null && runtime.active) runtime.closures.finishPersonal(source);
     }
 
     public static void refreshTransmissionState(PortalEntity portal) {
@@ -787,6 +941,8 @@ public final class PortalPairService {
         for (PendingOpen pending : List.copyOf(runtime.pendingOpenByOwner.values()))
             beginClosing(server, pending.request().id, null, CloseReason.CANCELLED);
         runtime.active = false;
+        for (var passage : List.copyOf(runtime.personal.values())) passage.shutdown();
+        runtime.personal.clear();
         for (PendingOpen pending : List.copyOf(runtime.pendingOpenByOwner.values())) pending.completion().cancel(false);
         for (PortalChunkPreparation pending : List.copyOf(runtime.chunkPreparationByPair.values())) {
             pending.cancel();
@@ -817,6 +973,8 @@ public final class PortalPairService {
                 (owner, pair) -> cancelPairPreparation(this, owner, pair));
         private final Set<UUID> restoredOwners = new LinkedHashSet<>();
         private final Map<UUID, PendingOpen> pendingOpenByOwner = new HashMap<>();
+        private final Map<ServerPlayer, FloorShot> floorShots = new IdentityHashMap<>();
+        private final Map<UUID, PersonalPassage> personal = new HashMap<>();
         private final Map<UUID, PortalChunkPreparation> chunkPreparationByPair = new HashMap<>();
         private boolean active = true;
     }

@@ -12,7 +12,6 @@ import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +41,7 @@ final class PortalPairClosures {
     }
 
     void finishDeferred(MinecraftServer server) {
+        if (deferred.isEmpty()) return;
         for (UUID pairId : List.copyOf(deferred.keySet())) {
             DeferredClose close = deferred.remove(pairId);
             if (close == null) continue;
@@ -101,6 +101,7 @@ final class PortalPairClosures {
     }
 
     void releaseUnavailable(MinecraftServer server) {
+        if (holds.isEmpty()) return;
         for (UUID owner : List.copyOf(holds.keySet())) {
             ServerPlayer player = server.getPlayerList().getPlayer(owner);
             if (player == null || !player.isAlive()) release(owner);
@@ -172,14 +173,41 @@ final class PortalPairClosures {
         animation.resumePreparation();
     }
 
+    // A paid, single-use trip must not leave a sealed wall until the next animation tick.
+    // Settle just its original close, including extension checks and the usual Closed event.
+    void finishPersonal(PortalEntity source) {
+        UUID pairId = source.pairId();
+        Animation animation = animating.get(pairId);
+        if (animation == null || !source.isPersonalPassage()
+                || animation.event.endpoints.get(0).passage() != source.passage()) return;
+        try {
+            animation.event.prepareSettlement();
+        } finally {
+            boolean lost = animation.event.endpoints.stream().anyMatch(PortalEntity::isRemoved);
+            finish(new Settlement(pairId, animation, lost));
+        }
+    }
+
+    private static boolean finished(PortalEntity portal) {
+        // A non-persistent endpoint can stop tracking without being removed. It will no
+        // longer advance in tickPortals, even if vanilla exposes the same entity again.
+        return portal.isRemoved() || portal.closedAnimation()
+                || portal.isPersonalPassage() && !PortalPairService.tracked(portal);
+    }
+
     void settleFinished(MinecraftServer server) {
+        // A restored close can be the only outstanding work after loading a chunk.
+        if (animating.isEmpty()) {
+            settleRecovered();
+            return;
+        }
         List<Settlement> completed = new ArrayList<>();
         for (UUID pairId : List.copyOf(animating.keySet())) {
             Animation animation = animating.get(pairId);
             if (animation == null) continue;
             boolean endpointLost = animation.event.endpoints.stream().anyMatch(PortalEntity::isRemoved);
             if (animation.held && endpointLost) close(server, pairId, null, CloseReason.REMOVED);
-            if (!animation.event.endpoints.stream().allMatch(p -> p.isRemoved() || p.closedAnimation())) continue;
+            if (!animation.event.endpoints.stream().allMatch(PortalPairClosures::finished)) continue;
             if (animation.held) {
                 animation.held = false;
                 commit(server, pairId, animation);
@@ -187,17 +215,20 @@ final class PortalPairClosures {
             completed.add(new Settlement(pairId, animation, endpointLost));
         }
         for (Settlement settlement : completed) settlement.animation().event.prepareSettlement();
-        for (Settlement settlement : completed) {
-            try {
-                settle(settlement.animation().event, settlement.endpointLost());
-            } finally {
-                animating.remove(settlement.pairId(), settlement.animation());
-            }
-        }
+        for (Settlement settlement : completed) finish(settlement);
         settleRecovered();
     }
 
+    private void finish(Settlement settlement) {
+        try {
+            settle(settlement.animation().event, settlement.endpointLost());
+        } finally {
+            animating.remove(settlement.pairId(), settlement.animation());
+        }
+    }
+
     private void settleRecovered() {
+        if (recovered.isEmpty()) return;
         for (UUID pairId : List.copyOf(recovered)) {
             List<PortalEntity> both = endpoints.pair(pairId).stream()
                     .filter(endpoint -> !endpoint.isRemoved() && endpoint.committedClose() != null).toList();
@@ -220,11 +251,10 @@ final class PortalPairClosures {
         PortalEntity first = event.endpoints.get(0);
         List<PortalPeek.Session> peeks = PortalPeek.sessions(first);
         try {
-            boolean sever = !endpointLost && event.fullyFormed && event.reason != CloseReason.REMOVED
+            boolean sever = !first.isPersonalPassage() && !endpointLost && event.fullyFormed && event.reason != CloseReason.REMOVED
                     && event.reason != CloseReason.CANCELLED;
             if (sever) event.run(() -> {
-                Set<UUID> attempted = new HashSet<>();
-                for (PortalEntity endpoint : event.endpoints) endpoint.severIntersectingEntities(event.closer, peeks, attempted);
+                new PortalSeverance(event).apply(peeks);
                 return null;
             });
             PortalLifecycle.post(new Closed(event));

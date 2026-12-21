@@ -45,11 +45,15 @@ public final class PortalPeekContact {
         if (controls.lengthSqr() < EPSILON || step.lengthSqr() < EPSILON * EPSILON
                 || step.dot(controls) <= EPSILON) return null;
         Hit earliest = null;
+        Vec3 from = start.getCenter();
+        Vec3 feet = new Vec3(from.x, start.minY, from.z);
         for (PortalEntity portal : nearby) {
             if (portal.isRemoved() || portal.getUUID().equals(lockedExit) || portal.isRescueEntranceFor(player)
                     || portal.phase() == PortalEntity.PHASE_CLOSING && !portal.hasClosingPassage()) continue;
+            // 门在脚下展开时，潜行者可以从任意方向走出，哪怕第一步朝向门心。
+            // 只排除从门内起步的水平移动，门外走入和下落仍由原接触判定处理。双端共用。
+            if (Math.abs(step.y) <= EPSILON && portal.coversFloor(feet)) continue;
             Vec3 normal = Vec3.atLowerCornerOf(portal.normal().getNormal());
-            Vec3 from = start.getCenter();
             double distance = from.subtract(portal.position()).dot(normal);
             Vec3 side = distance < 0 ? normal.scale(-1) : normal;
             double scale = portal.visualScale(0);

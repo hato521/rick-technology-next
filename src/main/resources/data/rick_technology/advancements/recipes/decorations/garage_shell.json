@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_cabinet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {"items": [{"items": ["rick_technology:gun_cabinet"]}]}
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {"recipe": "rick_technology:garage_shell"}
+    }
+  },
+  "requirements": [["has_cabinet", "has_the_recipe"]],
+  "rewards": {"recipes": ["rick_technology:garage_shell"]}
+}

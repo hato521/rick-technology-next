@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.OffsetDateTime;
 
-/** Full per-mod transcript, independent of the size and retention of the regular rolling logger. */
+/** Full multi-mod transcript, independent of the size and retention of the regular rolling logger. */
 public final class RecordingFile implements AutoCloseable {
     public static final String START = "#-------------录制开始----------------";
     public static final String END = "#-------------录制结束----------------";

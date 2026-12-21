@@ -1,10 +1,12 @@
 package cn.zzydd.mcmod.rick_technology.block.entity;
 
 import cn.zzydd.mcmod.rick_technology.advancement.ModAdvancements;
+import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
 import cn.zzydd.mcmod.rick_technology.menu.AetherCrystalGeneratorMenu;
 import cn.zzydd.mcmod.rick_technology.registry.ModBlockEntities;
 import cn.zzydd.mcmod.rick_technology.registry.ModItems;
+import cn.zzydd.mcmod.rick_technology.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -33,22 +35,22 @@ import java.util.UUID;
 public final class AetherCrystalGeneratorBlockEntity extends BlockEntity implements MenuProvider, IEnergyStorage {
     // All generator numbers are server-configurable.
     public static int capacity() {
-        return cn.zzydd.mcmod.rick_technology.config.ServerConfig.generatorCapacity();
+        return ServerConfig.generatorCapacity();
     }
 
     public static int generationRate() {
-        return cn.zzydd.mcmod.rick_technology.config.ServerConfig.generatorGenerateRate();
+        return ServerConfig.generatorGenerateRate();
     }
 
     public static int outputRate() {
-        return cn.zzydd.mcmod.rick_technology.config.ServerConfig.generatorOutputRate();
+        return ServerConfig.generatorOutputRate();
     }
 
     public static int maxFuelEnergy() {
-        return saturatedEnergy(
-                (long) cn.zzydd.mcmod.rick_technology.config.ServerConfig.generatorSuperAetherCrystalMinutes()
-                        * 1200L,
-                cn.zzydd.mcmod.rick_technology.config.ServerConfig.generatorGenerateRate());
+        // 三种时长可分别配置。空仓必须能按整颗装下其中任意一种，换算和单颗计价共用饱和上限。
+        int minutes = Math.max(ServerConfig.generatorAetherCrystalMinutes(),
+                Math.max(ServerConfig.generatorSubAetherCrystalMinutes(), ServerConfig.generatorSuperAetherCrystalMinutes()));
+        return saturatedEnergy(saturatedTicks(minutes), generationRate());
     }
 
     public static final int FUEL_LOAD_INTERVAL = 1;
@@ -89,16 +91,6 @@ public final class AetherCrystalGeneratorBlockEntity extends BlockEntity impleme
     public static void serverTick(Level level, BlockPos pos, BlockState state, AetherCrystalGeneratorBlockEntity generator) {
         generator.resetOutputCounter(level.getGameTime());
         boolean wasActive = generator.active;
-        int capacity = capacity();
-        int maximumFuel = maxFuelEnergy();
-        if (generator.energy > capacity) {
-            generator.energy = capacity;
-            generator.setChanged();
-        }
-        if (generator.fuelEnergyRemaining > maximumFuel) {
-            generator.fuelEnergyRemaining = maximumFuel;
-            generator.setChanged();
-        }
         if (generator.fuelLoadCooldown > 0) generator.fuelLoadCooldown--;
         generator.ensureFuelLoaded();
         generator.active = false;
@@ -109,9 +101,9 @@ public final class AetherCrystalGeneratorBlockEntity extends BlockEntity impleme
             generator.pushToNeighbors();
         }
 
-        if (generator.energy < capacity() && generator.fuelEnergyRemaining > 0) {
-            int generated = Math.min(generationRate(),
-                    Math.min(capacity() - generator.energy, generator.fuelEnergyRemaining));
+        int space = capacity() - generator.energy;
+        if (space > 0 && generator.fuelEnergyRemaining > 0) {
+            int generated = Math.min(generationRate(), Math.min(space, generator.fuelEnergyRemaining));
             generator.energy += generated;
             generator.fuelEnergyRemaining -= generated;
             generator.active = generated > 0;
@@ -130,9 +122,11 @@ public final class AetherCrystalGeneratorBlockEntity extends BlockEntity impleme
     private void ensureFuelLoaded() {
         if (fuelLoadCooldown > 0) return;
         ItemStack fuel = items.getStackInSlot(FUEL_SLOT);
+        if (fuel.isEmpty()) return;
+        int space = maxFuelEnergy() - fuelEnergyRemaining;
+        if (space <= 0) return;
         int addedEnergy = fuelEnergy(fuel);
-        int availableFuelSpace = Math.max(0, maxFuelEnergy() - fuelEnergyRemaining);
-        if (!fuel.isEmpty() && addedEnergy > 0 && addedEnergy <= availableFuelSpace) {
+        if (addedEnergy > 0 && addedEnergy <= space) {
             fuel.shrink(1);
             fuelEnergyRemaining += addedEnergy;
             fuelLoadCooldown = FUEL_LOAD_INTERVAL;
@@ -142,11 +136,11 @@ public final class AetherCrystalGeneratorBlockEntity extends BlockEntity impleme
 
     public static int fuelTicks(ItemStack stack) {
         if (stack.is(ModItems.AETHER_CRYSTAL.get()))
-            return saturatedTicks(cn.zzydd.mcmod.rick_technology.config.ServerConfig.generatorAetherCrystalMinutes());
+            return saturatedTicks(ServerConfig.generatorAetherCrystalMinutes());
         if (stack.is(ModItems.SUB_AETHER_CRYSTAL.get()))
-            return saturatedTicks(cn.zzydd.mcmod.rick_technology.config.ServerConfig.generatorSubAetherCrystalMinutes());
+            return saturatedTicks(ServerConfig.generatorSubAetherCrystalMinutes());
         if (stack.is(ModItems.SUPER_AETHER_CRYSTAL.get()))
-            return saturatedTicks(cn.zzydd.mcmod.rick_technology.config.ServerConfig.generatorSuperAetherCrystalMinutes());
+            return saturatedTicks(ServerConfig.generatorSuperAetherCrystalMinutes());
         return 0;
     }
 
@@ -181,7 +175,15 @@ public final class AetherCrystalGeneratorBlockEntity extends BlockEntity impleme
         for (Direction direction : Direction.values()) {
             int available = availableExternalOutput();
             if (available <= 0) break;
-            BlockEntity neighbor = serverLevel.getBlockEntity(worldPosition.relative(direction));
+            var pos=worldPosition.relative(direction);
+            if(!serverLevel.hasChunkAt(pos))continue;
+            var block=serverLevel.getBlockState(pos);
+            if(block.is(ModBlocks.GUN_CABINET.get())){
+                // 上半格没有方块实体。直贴时转交给下半格，和相邻设备共用发电机原来的对外额度。
+                consumeExternalOutput(CabinetPower.deliver(serverLevel,pos,block,direction.getOpposite(),available));
+                continue;
+            }
+            BlockEntity neighbor = serverLevel.getBlockEntity(pos);
             if (neighbor == null) continue;
             IEnergyStorage target = neighbor.getCapability(ForgeCapabilities.ENERGY, direction.getOpposite())
                     .orElse(null);
@@ -214,9 +216,14 @@ public final class AetherCrystalGeneratorBlockEntity extends BlockEntity impleme
     public int burnTimeTotal() { return maxFuelEnergy(); }
     public boolean active() { return active; }
 
+    // 降容只限制新装填和新发电。拆装与区块读档都须保留尚未用完的超额储备。
+    private void restoreReserves(int storedEnergy, int fuelEnergy) {
+        energy = Math.max(0, storedEnergy);
+        fuelEnergyRemaining = Math.max(0, fuelEnergy);
+    }
+
     public void restoreStoredState(int storedEnergy, int fuelEnergy) {
-        energy = Mth.clamp(storedEnergy, 0, capacity());
-        fuelEnergyRemaining = Mth.clamp(fuelEnergy, 0, maxFuelEnergy());
+        restoreReserves(storedEnergy, fuelEnergy);
         fuelLoadCooldown = 0;
         setChanged();
     }
@@ -253,14 +260,10 @@ public final class AetherCrystalGeneratorBlockEntity extends BlockEntity impleme
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        energy = Mth.clamp(tag.getInt("Energy"), 0, capacity());
-        if (tag.contains("FuelEnergy")) {
-            fuelEnergyRemaining = Mth.clamp(tag.getInt("FuelEnergy"), 0, maxFuelEnergy());
-        } else {
-            // Preserve generators placed during the initial test build, where fuel was stored as ticks.
-            fuelEnergyRemaining = (int) Math.min(
-                    (long) Math.max(0, tag.getInt("BurnTime")) * generationRate(), (long) maxFuelEnergy());
-        }
+        // 早期试验版用 BurnTime 记录剩余刻数，已有 FuelEnergy 时直接读取 FE。
+        int fuel = tag.contains("FuelEnergy") ? tag.getInt("FuelEnergy")
+                : saturatedEnergy(tag.getInt("BurnTime"), generationRate());
+        restoreReserves(tag.getInt("Energy"), fuel);
         fuelLoadCooldown = Mth.clamp(tag.getInt("FuelLoadCooldown"), 0, FUEL_LOAD_INTERVAL);
         items.deserializeNBT(tag.getCompound("Inventory"));
     }

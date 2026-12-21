@@ -17,6 +17,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
+import cn.zzydd.mcmod.rick_technology.network.HistoryBookmark;
+import cn.zzydd.mcmod.rick_technology.network.WaypointListPayload;
+import cn.zzydd.mcmod.rick_technology.network.NotePackets;
+import cn.zzydd.mcmod.rick_technology.item.WaypointNoteItem;
+import net.minecraft.client.gui.components.Tooltip;
 
 public final class PortalWaypointEditScreen extends Screen {
     private PortalConsole frame;
@@ -26,6 +32,14 @@ public final class PortalWaypointEditScreen extends Screen {
     private final InteractionHand hand;
     private final PortalWaypoint original;
     private final boolean creating;
+    private final PortalHistoryDetailScreen detail;
+    private final UUID history;
+    private final boolean destination;
+    private Button confirm;
+    private Button imprint;
+    private UUID previewing;
+    private int pending;
+    private Component feedback;
     private EditBox nameInput;
     private EditBox xInput;
     private EditBox yInput;
@@ -41,6 +55,16 @@ public final class PortalWaypointEditScreen extends Screen {
 
     public PortalWaypointEditScreen(PortalWaypointListScreen parent, InteractionHand hand,
                                     PortalWaypoint original, boolean creating) {
+        this(parent,hand,original,creating,null,null,false);
+    }
+
+    PortalWaypointEditScreen(PortalWaypointListScreen parent, InteractionHand hand, PortalWaypoint original,
+                             PortalHistoryDetailScreen detail, UUID history, boolean destination) {
+        this(parent,hand,original,true,detail,history,destination);
+    }
+
+    private PortalWaypointEditScreen(PortalWaypointListScreen parent, InteractionHand hand, PortalWaypoint original,
+                                     boolean creating, PortalHistoryDetailScreen detail, UUID history, boolean destination) {
         super(Component.translatable(creating
                 ? "gui.rick_technology.waypoint_create_title"
                 : "gui.rick_technology.waypoint_edit_title"));
@@ -48,6 +72,9 @@ public final class PortalWaypointEditScreen extends Screen {
         this.hand = hand;
         this.original = original;
         this.creating = creating;
+        this.detail = detail;
+        this.history = history;
+        this.destination = destination;
     }
 
     @Override
@@ -90,10 +117,40 @@ public final class PortalWaypointEditScreen extends Screen {
         colorButton = addRenderableWidget(GlassControls.button(columns.x(72),top+149,columns.span(174),20,
                 colorText(),button->cycle(button,1)));
 
-        addRenderableWidget(GlassControls.button(columns.x(42),top+201,columns.span(78),20,
+        confirm = addRenderableWidget(GlassControls.button(columns.x(creating ? 42 : 12),top+201,columns.span(creating ? 78 : 72),20,
                 Component.translatable("gui.rick_technology.confirm"),button->save()));
-        addRenderableWidget(GlassControls.button(columns.x(140),top+201,columns.span(78),20,
+        addRenderableWidget(GlassControls.button(columns.x(creating ? 140 : 90),top+201,columns.span(creating ? 78 : 72),20,
                 Component.translatable("gui.rick_technology.cancel"),button->cancel()));
+        if (!creating) {
+            var copy = GlassControls.button(columns.x(174),top+201,columns.span(72),20,
+                    WaypointNoteItem.text("imprint"),b -> imprint());
+            copy.setTooltip(Tooltip.create(WaypointNoteItem.text("imprint_hint")));
+            imprint = addRenderableWidget(copy);
+        }
+        enableEditing(pending == 0 && previewing == null);
+    }
+
+    private void enableEditing(boolean enabled) {
+        confirm.active = dimensionButton.active = directionButton.active = colorButton.active = enabled;
+        if (imprint != null) imprint.active = enabled;
+        for (var box : List.of(nameInput,xInput,yInput,zInput)) box.setEditable(enabled);
+    }
+
+    public void acceptWaypoints(WaypointListPayload payload) {
+        if (detail != null) detail.acceptWaypoints(payload);
+    }
+
+    public void bookmarkResult(HistoryBookmark.Reply reply) {
+        if (detail == null || pending == 0 || reply.sequence()!=pending
+                || reply.menu()!=parent.gunScreen().getMenu().containerId) return;
+        pending = 0;
+        if (reply.result() == HistoryBookmark.Result.SAVED) {
+            minecraft.setScreen(detail);
+            return;
+        }
+        enableEditing(true);
+        feedback = Component.translatable("gui.rick_technology.history." +
+                reply.result().name().toLowerCase(java.util.Locale.ROOT));
     }
 
     private void cycle(Button button,int steps) {
@@ -130,7 +187,12 @@ public final class PortalWaypointEditScreen extends Screen {
     }
 
     private Component dimensionText() {
-        return Component.literal(dimensions.get(dimensionIndex).toString());
+        var id = dimensions.get(dimensionIndex);
+        for (var provider : cn.zzydd.mcmod.rick_technology.client.api.RickTechnologyClientApi.panelDimensions()) {
+            var label = provider.label(id);
+            if (label != null) return label;
+        }
+        return Component.translatableWithFallback(id.toLanguageKey("dimension.rick_technology"),id.toString());
     }
 
     private Component directionText() {
@@ -143,22 +205,67 @@ public final class PortalWaypointEditScreen extends Screen {
         return Component.translatable("gui.rick_technology.waypoint_color_value", color + 1);
     }
 
+    private void imprint() {
+        if (creating || previewing != null) return;
+        try {
+            String name = nameInput.getValue().trim();
+            if (name.isBlank()) name = original.name().isBlank() ? parent.defaultName() : original.name();
+            if (!WaypointNoteItem.validName(name)) throw new IllegalArgumentException();
+            // 借用编辑表单的字段编码，绝不调用保存、拍照或选址。回到编辑页时保留所有草稿。
+            var draft = new WaypointMutationPayload(WaypointMutationPayload.Action.UPDATE,hand,original.id(),name,
+                    Integer.parseInt(xInput.getValue()),Integer.parseInt(yInput.getValue()),Integer.parseInt(zInput.getValue()),
+                    dimensions.get(dimensionIndex),horizontal,color);
+            previewing = UUID.randomUUID();
+            enableEditing(false);
+            feedback = WaypointNoteItem.text("pending");
+            ModNetworking.channel().sendToServer(new NotePackets.Draft(parent.gunScreen().getMenu().containerId,previewing,draft));
+        } catch (IllegalArgumentException invalid) {
+            feedback = WaypointNoteItem.text("invalid");
+        }
+    }
+
+    boolean takePreview(UUID key, Component refusal) {
+        if (!key.equals(previewing)) return false;
+        previewing = null;
+        feedback = refusal;
+        enableEditing(true);
+        return true;
+    }
+
+    void printed(Component message) {
+        parent.noteReceipt(message);
+        minecraft.setScreen(parent);
+    }
+
     private void save() {
+        if (pending != 0 || previewing != null) return;
         try {
             String name = nameInput.getValue().trim();
             if (name.isEmpty()) throw new IllegalArgumentException();
             int x=Integer.parseInt(xInput.getValue()),y=Integer.parseInt(yInput.getValue()),z=Integer.parseInt(zInput.getValue());
             var dimension=dimensions.get(dimensionIndex);
             var player=minecraft.player;
-            boolean newPlace=creating || x!=original.x() || y!=original.y() || z!=original.z()
+            boolean moved=x!=original.x() || y!=original.y() || z!=original.z()
                     || !dimension.equals(original.dimension()) || horizontal!=original.horizontal();
-            var capture=newPlace && player!=null && x==player.getBlockX() && y==player.getBlockY()
+            // 从历史另存时，即使这刻站在该端也不能用当前视野覆盖现场图。
+            boolean local=moved || creating && detail==null;
+            var capture=local && player!=null && x==player.getBlockX() && y==player.getBlockY()
                     && z==player.getBlockZ() && dimension.equals(player.level().dimension().location())
                     ? cn.zzydd.mcmod.rick_technology.client.snapshot.SnapshotClient.stageLocal():null;
-            ModNetworking.channel().sendToServer(new WaypointMutationPayload(
+            var draft = new WaypointMutationPayload(
                     creating ? WaypointMutationPayload.Action.CREATE : WaypointMutationPayload.Action.UPDATE,
-                    hand,original.id(),name,x,y,z,dimension,horizontal,color,capture));
-            minecraft.setScreen(parent);
+                    hand,original.id(),name,x,y,z,dimension,horizontal,color,capture);
+            if (detail == null) {
+                ModNetworking.channel().sendToServer(draft);
+                minecraft.setScreen(parent);
+            } else {
+                var menu = parent.gunScreen().getMenu();
+                pending = menu.bookmarks.nextSequence();
+                feedback = Component.translatable("gui.rick_technology.history.saving");
+                enableEditing(false);
+                ModNetworking.channel().sendToServer(new HistoryBookmark.Request(
+                        menu.containerId,pending,history,destination,draft));
+            }
         } catch (IllegalArgumentException ignored) {
             if (minecraft != null && minecraft.player != null) minecraft.player.displayClientMessage(
                     Component.translatable("message.rick_technology.invalid_waypoint"), true);
@@ -179,10 +286,11 @@ public final class PortalWaypointEditScreen extends Screen {
     }
 
     private void cancel() {
-        leave(()->minecraft.setScreen(parent));
+        leave(()->minecraft.setScreen(detail == null ? parent : detail));
     }
     private void leave(Runnable next) {
-        if (!changed()) next.run();
+        if (previewing != null) takePreview(previewing,null);
+        if (pending != 0 || !changed()) next.run();
         else minecraft.setScreen(new ClearConfirmScreen(confirmed -> {if(confirmed)next.run();else minecraft.setScreen(this);},
                 Component.translatable("gui.rick_technology.waypoint_discard_title"),
                 Component.translatable("gui.rick_technology.waypoint_discard_prompt")));
@@ -204,9 +312,13 @@ public final class PortalWaypointEditScreen extends Screen {
         graphics.drawString(font, Component.translatable("gui.rick_technology.waypoint_direction"), columns.x(12), top + 129, 0xFFB9CED7, false);
         graphics.fill(columns.x(14), top + 154, columns.x(27), top + 167, WaypointColors.argb(color));
         graphics.drawString(font, Component.translatable("gui.rick_technology.waypoint_color"), columns.x(32), top + 156, 0xFFB9CED7, false);
-        graphics.drawString(font, Component.translatable("gui.rick_technology.waypoint_created",
-                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(original.createdAt()))),
-                columns.x(12), top + 179, 0xFFB9CED7, false);
+        var status = feedback == null ? Component.translatable("gui.rick_technology.waypoint_created",
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(original.createdAt()))) : feedback;
+        int line = top + (feedback == null ? 179 : 177);
+        for (var text : font.split(status,columns.span(236))) {
+            graphics.drawString(font,text,columns.x(12),line,feedback!=null && pending==0 && previewing==null ? 0xffff8888 : 0xffb9ced7,false);
+            line += font.lineHeight+1;
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         frame.dashboard.tooltip(graphics,font,mouseX,mouseY);
     }

@@ -51,6 +51,7 @@ public final class PortalHistoryScreen extends Screen {
     }
 
     PortalGunScreen gunScreen(){return gunScreen;}
+    public PortalWaypointListScreen points(){return parent;}
     public InteractionHand hand() { return hand; }
 
     @Override

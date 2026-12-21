@@ -3,6 +3,7 @@ package cn.zzydd.mcmod.rick_technology.portal;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 
@@ -67,10 +68,11 @@ final class PortalEndpointIndex {
     }
 
     List<PortalEntity> loaded() {
+        if (byEntity.isEmpty()) return List.of();
         return byEntity.values().stream().map(Endpoint::portal).filter(portal -> !portal.isRemoved()).toList();
     }
 
-    List<PortalEntity> nearby(ServerLevel level, AABB bounds) {
+    List<PortalEntity> nearby(ServerLevel level, AABB bounds, @Nullable Entity mover) {
         Map<Long, Set<UUID>> dimensionIndex = byChunk.get(level.dimension().location());
         if (dimensionIndex == null) return List.of();
         int minX = Mth.floor(bounds.minX) >> 4;
@@ -92,7 +94,7 @@ final class PortalEndpointIndex {
             }
         }
         if (first == null) return new ArrayList<>(0);
-        return inLevel(level, merged == null ? first : merged);
+        return inLevel(level, merged == null ? first : merged, mover);
     }
 
     List<PortalEntity> inLevel(ServerLevel level) {
@@ -100,14 +102,16 @@ final class PortalEndpointIndex {
         if (dimensionIndex == null) return List.of();
         Set<UUID> candidates = new LinkedHashSet<>();
         for (Set<UUID> bucket : dimensionIndex.values()) candidates.addAll(bucket);
-        return inLevel(level, candidates);
+        return inLevel(level, candidates, null);
     }
 
-    private List<PortalEntity> inLevel(ServerLevel level, Set<UUID> candidates) {
+    private List<PortalEntity> inLevel(ServerLevel level, Set<UUID> candidates, @Nullable Entity mover) {
         List<PortalEntity> portals = new ArrayList<>(candidates.size());
         for (UUID id : candidates) {
             PortalEntity portal = endpoint(level.dimension().location(), id);
-            if (portal != null && portal.level() == level) portals.add(portal);
+            if (portal == null || portal.level() != level) continue;
+            if (mover != null && InitialOverlap.skipContact(portal, mover)) continue;
+            portals.add(portal);
         }
         return portals;
     }

@@ -7,6 +7,10 @@ import cn.zzydd.mcmod.rick_technology.history.PortalHistoryEntry;
 import cn.zzydd.mcmod.rick_technology.portal.PortalStyle;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import cn.zzydd.mcmod.rick_technology.network.HistoryBookmark;
+import cn.zzydd.mcmod.rick_technology.network.ModNetworking;
+import cn.zzydd.mcmod.rick_technology.network.WaypointMutationPayload;
+import cn.zzydd.mcmod.rick_technology.network.WaypointListPayload;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -27,8 +31,11 @@ public final class PortalHistoryDetailScreen extends Screen {
     private final PortalHistoryScreen parent;
     private final PortalHistoryEntry entry;
     private Button backButton;
+    private GlassControls.Action saveSource, saveDestination;
     private final PanelScroll scroll=new PanelScroll();
     private int viewTop, viewBottom;
+    private boolean previewArmed;
+    private int removing;
     private record Endpoint(List<FormattedCharSequence> lines,int height,int photoWidth,int kind) {}
     private record Hover(ResourceLocation texture,int x,int y,int width) {}
 
@@ -44,8 +51,62 @@ public final class PortalHistoryDetailScreen extends Screen {
         columns=frame.columns(WIDTH);
         int panelHeight = frame.height;
         int top = frame.top;
+        previewArmed = false;
+        saveSource = bookmark(false);
+        saveDestination = bookmark(true);
+        refreshBookmarks();
         backButton = addRenderableWidget(GlassControls.button(columns.x(105), top+panelHeight-23,columns.span(90),20,
                 Component.translatable("gui.rick_technology.history_back"),button->minecraft.setScreen(parent)));
+    }
+
+    private GlassControls.Action bookmark(boolean destination) {
+        var button = GlassControls.button(0,0,52,16,Component.empty(), ignored -> {
+            var end = destination ? entry.destination() : entry.source();
+            var list = parent.points();
+            if (removing != 0) return;
+            var point = list.bookmark(entry,destination);
+            if (point == null) {
+                minecraft.setScreen(new PortalWaypointEditScreen(list, parent.hand(), list.historyDraft(end),
+                        this, entry.id(), destination));
+                return;
+            }
+            var menu = parent.gunScreen().getMenu();
+            removing = menu.bookmarks.nextSequence();
+            var delete = new WaypointMutationPayload(WaypointMutationPayload.Action.DELETE,parent.hand(),point,
+                    "",0,0,0,end.dimension(),false,0);
+            ModNetworking.channel().sendToServer(new HistoryBookmark.Request(
+                    menu.containerId,removing,entry.id(),destination,delete));
+        });
+        button.visible = false;
+        return addRenderableWidget(button);
+    }
+
+    // 进详情时可能尚未收到首次列表。只更新当前菜单，不把同址旧点当成新点的身份。
+    public void acceptWaypoints(WaypointListPayload payload) {
+        if (payload.hand() != parent.hand()) return;
+        parent.points().acceptWaypoints(payload.maximum(), payload.sortMode(), payload.descending(), payload.waypoints());
+        refreshBookmarks();
+    }
+
+    private void refreshBookmarks() {
+        label(saveSource,false);
+        label(saveDestination,true);
+    }
+
+    public void bookmarkResult(HistoryBookmark.Reply reply) {
+        if (reply.menu()==parent.gunScreen().getMenu().containerId && reply.sequence()==removing) removing = 0;
+    }
+
+    private void label(GlassControls.Action button,boolean destination) {
+        boolean saved = parent.points().bookmark(entry,destination) != null;
+        button.setMessage(Component.translatable("gui.rick_technology.history." + (saved ? "saved" : "save")));
+        button.accent(frame.accent,saved);
+    }
+
+    // “详细”所在的位置可能正好落在新页面的缩略图上，不能一进来就遮住两端操作。
+    @Override public void mouseMoved(double x, double y) {
+        previewArmed = true;
+        super.mouseMoved(x,y);
     }
 
     @Override
@@ -92,8 +153,12 @@ public final class PortalHistoryDetailScreen extends Screen {
         lines.add(Component.translatable(kind==1?"gui.rick_technology.history_source_title":
                 "gui.rick_technology.history_destination_title").getVisualOrderText());
         // UniverseHistoryDimensionMixin replaces only this display string, never the saved dimension.
-        lines.addAll(font.split(Component.translatable("gui.rick_technology.history_dimension",
-                RickTechnologyClientApi.displayDimension(endpoint.dimension()).toString()),textWidth));
+        var display = RickTechnologyClientApi.displayDimension(endpoint.dimension());
+        String dimension = display.toString();
+        var name = display.getNamespace().equals("minecraft")
+                ? Component.translatableWithFallback("dimension.rick_technology.minecraft." + display.getPath(),dimension)
+                : Component.literal(dimension);
+        lines.addAll(font.split(Component.translatable("gui.rick_technology.history_dimension",name),textWidth));
         lines.addAll(font.split(Component.translatable("gui.rick_technology.history_coordinates",
                 endpoint.x(),endpoint.y(),endpoint.z()),textWidth));
         lines.addAll(font.split(Component.translatable("gui.rick_technology.history_direction",
@@ -103,21 +168,30 @@ public final class PortalHistoryDetailScreen extends Screen {
             lines.addAll(font.split(Component.translatable("gui.rick_technology.history_save_name",info.name()),textWidth));
             lines.addAll(font.split(Component.translatable("gui.rick_technology.history_save_folder",info.folder()),textWidth));
         });
-        int height=Math.max(lines.size()*(font.lineHeight+1)+9,WaypointPreview.height(photoWidth)+10);
+        int height=Math.max(lines.size()*(font.lineHeight+1)+17,WaypointPreview.height(photoWidth)+10);
         return new Endpoint(lines,height,photoWidth,kind);
     }
 
     private Hover paint(GuiGraphics g,Endpoint panel,int y,int mx,int my){
         int x=columns.x(12), w=panel.photoWidth, h=WaypointPreview.height(w);
         historyPanel(g,x,y,panel.height);
-        int line=y+5;
-        for(var text:panel.lines){
-            g.drawString(font,text,x+6,line,0xffc8dbe1,ConsoleAppearance.glass());
+        int px=x+columns.span(276)-6-w,py=y+(panel.height-h)/2;
+        var button = panel.kind==1 ? saveSource : saveDestination;
+        var heading = panel.lines.get(0);
+        int space = px-6-(x+6+font.width(heading)+4);
+        button.setWidth(Math.min(64, Math.max(38, space)));
+        button.setPosition(px-6-button.getWidth(), y+3);
+        // 按钮由 Screen 在裁剪区外统一绘制。滚出正文后也必须同时停止命中。
+        button.visible = button.getY()>=viewTop && button.getY()+button.getHeight()<=viewBottom;
+        button.active = button.visible && removing == 0 && !scroll.dragging();
+        g.drawString(font,heading,x+6,y+7,0xffc8dbe1,ConsoleAppearance.glass());
+        int line=y+22;
+        for(int i=1;i<panel.lines.size();i++){
+            g.drawString(font,panel.lines.get(i),x+6,line,0xffc8dbe1,ConsoleAppearance.glass());
             line+=font.lineHeight+1;
         }
-        int px=x+columns.span(276)-6-w,py=y+(panel.height-h)/2;
         ResourceLocation texture=SnapshotClient.texture(entry.id(),panel.kind);
-        boolean hot=texture!=null && !scroll.dragging() && my>=viewTop && my<viewBottom &&
+        boolean hot=previewArmed && texture!=null && !scroll.dragging() && my>=viewTop && my<viewBottom &&
                 mx>=px && mx<px+w && my>=py && my<py+h;
         g.renderOutline(px-1,py-1,w+2,h+2,hot?0xffc1f3ff:0xff536972);
         if(texture==null){

@@ -1,10 +1,16 @@
 # Rick Technology Next
 
-**December 14, 2026 · 1.0.3** — Waypoint previews now appear in favorites and history. Drag to reorder saved destinations, or switch between the classic and glass panels. This revision improves portal rendering and exit checks, and fixes blank previews and a shader import failure that could interrupt single-player login.
-
-Use matching December 14 builds on the client and server. BTC 0.0.2beta7 is optional.
-
 [简体中文](README.zh-CN.md) · [Downloads](../../releases) · [Companion add-on](https://github.com/hato521/rick-technology-next-addon)
+
+## 1.0.4beta11 · What’s new
+
+Works standalone or with [Next Addon 1.5.4beta15](https://github.com/hato521/rick-technology-next-addon/releases/tag/v1.5.4beta15-no-voice). Match client and server versions. BTC 0.0.2beta8 is optional.
+
+- **Share a waypoint on paper.** Choose Imprint while editing a favorite. One sheet holds the coordinates, a message and an existing snapshot if the location and facing still match. Give it to a friend or put it in an item frame so visitors can save their own copy. The photo stays as printed.
+- **Customize green Portal Guns.** Store shells in a Portal Gun Cabinet, hold a green gun to swap shells or sneak to browse the display. Open it empty-handed to organize the collection. Cabinets can connect and charge guns.
+- **Open a portal underfoot.** Stand and shoot at the floor. If the entrance covers the center of your feet, you cross as soon as it is ready. Sneak while firing to stay put.
+- **Review coordinates before saving.** Turn off automatic coordinate saving in settings to check the new target before confirming it.
+- Added APIs for coordinates, gun appearances and portal access.
 
 ![A complete green portal captured in Minecraft](cover.png)
 
@@ -23,11 +29,11 @@ Rick Technology Next is an independent, noncommercial fork of [Rick Technology b
 
 ## Requirements
 
-Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install the same 1.0.3 fork build on the client and dedicated server. The companion add-on is optional. Use BTC 0.0.2beta7 if you need the optional integration.
+Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install the same 1.0.4beta11 fork build on the client and dedicated server. The companion add-on is optional. Use BTC 0.0.2beta8 if you need the optional integration.
 
 This fork retains the existing mod ID for world compatibility. Install only one Rick Technology base JAR in each instance.
 
-[License](LICENSE) · [Original project](https://github.com/zzydd/Rick-Technology-Mod)
+[License 1.1](LICENSE) · [Original project](https://github.com/zzydd/Rick-Technology-Mod)
 
 ## Compatibility tests
 
@@ -37,12 +43,12 @@ This fork retains the existing mod ID for world compatibility. Install only one 
 
 ## Building from source
 
-The [source tree](src/main) contains the final 1.0.3 code for Minecraft 1.20.1 Forge, including the 48 × 48 pixel portal mode. The [December 14 release](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.3) predates this rendering update. Keep client and server builds matched.
+The [source tree](src/main) matches base 1.0.4beta11.
 
 Use JDK 17 and Python 3.10 or later. The base and [companion add-on](https://github.com/hato521/rick-technology-next-addon) share a Forge toolchain.
 
 1. Check out the companion under `toolchain/addon/rick-technology-next-addon`. Prepare an installed Forge 47.4.0 server under `toolchain/forge-server` for its patched libraries.
-2. Follow the companion's build instructions with the published 1.0.3 base JAR to prepare the mappings and dependencies.
+2. Follow the companion's build instructions with the published 1.0.4beta11 base JAR to prepare the mappings and dependencies.
 3. Run the following command from the base repository with the path to the prepared companion checkout. The result goes into `dist/`.
 
 ```sh

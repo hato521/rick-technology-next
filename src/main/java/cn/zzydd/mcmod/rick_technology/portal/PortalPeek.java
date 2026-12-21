@@ -202,6 +202,8 @@ public final class PortalPeek {
         Input input = INPUTS.computeIfAbsent(player, ignored -> new Input());
         int before = input.keys;
         input.keys = flags & INPUT_MASK;
+        // 同刻内按下再松开也算反悔，不能只在门就绪时检查当前姿态。
+        if ((input.keys & ~before & SNEAK) != 0) PortalPairService.cancelFloorShot(player);
         input.lens = lens;
         input.updated = player.server.getTickCount();
         Anchor anchor = CONTACTS.get(player);
@@ -259,6 +261,7 @@ public final class PortalPeek {
         Vec3 contactFeet = previousFeet.add(step.scale(hit.time()));
         Anchor anchor = new Anchor(hit, contactFeet, keys);
         CONTACTS.put(player, anchor);
+        PortalPairService.cancelFloorShot(player);
         hit.portal().finishFloorStep(player);
         player.stopUsingItem();
         if (player.containerMenu != player.inventoryMenu) player.closeContainer();
@@ -344,6 +347,7 @@ public final class PortalPeek {
         if (anchor != null && anchor.correcting) return;
         Input input = INPUTS.get(player);
         if (input != null) input.acceptedAt = -2;
+        PortalPairService.cancelFloorShot(player);
         end(player);
     }
 
@@ -546,12 +550,20 @@ public final class PortalPeek {
 
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) { end(player); INPUTS.remove(player); }
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PortalPairService.cancelFloorShot(player);
+            end(player);
+            INPUTS.remove(player);
+        }
     }
 
     @SubscribeEvent
     public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) { end(player); INPUTS.remove(player); }
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PortalPairService.cancelFloorShot(player);
+            end(player);
+            INPUTS.remove(player);
+        }
     }
 
     @SubscribeEvent

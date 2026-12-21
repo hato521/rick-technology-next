@@ -30,7 +30,7 @@ public final class SnapshotPackets {
     }
     public record Upload(UUID token, int offset, int total, byte[] part) {}
 
-    static void register(SimpleChannel channel, int id) {
+    static int register(SimpleChannel channel, int id) {
         var up = Optional.of(NetworkDirection.PLAY_TO_SERVER);
         var down = Optional.of(NetworkDirection.PLAY_TO_CLIENT);
         channel.registerMessage(id++,Query.class,(m,b)->{ b.writeUUID(m.id); b.writeByte(m.kind); },
@@ -51,6 +51,7 @@ public final class SnapshotPackets {
             b.writeUUID(m.token); b.writeVarInt(m.offset); b.writeVarInt(m.total); b.writeByteArray(m.part);
         }, b->new Upload(b.readUUID(),b.readVarInt(),b.readVarInt(),b.readByteArray(PART)),
                 SnapshotPackets::upload,up);
+        return id+1;
     }
     private static void vector(FriendlyByteBuf b,Vec3 v) { b.writeDouble(v.x); b.writeDouble(v.y); b.writeDouble(v.z); }
     private static Vec3 vector(FriendlyByteBuf b) { return new Vec3(b.readDouble(),b.readDouble(),b.readDouble()); }

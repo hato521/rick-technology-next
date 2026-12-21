@@ -34,6 +34,9 @@ public final class RickTechnologyClientApi {
         default GunReadout inputReadout(net.minecraft.world.item.ItemStack stack,net.minecraft.world.InteractionHand hand){return null;}
         default String target(net.minecraft.world.item.ItemStack stack,net.minecraft.world.InteractionHand hand){return null;}
         default Object identity(net.minecraft.world.item.ItemStack stack){return null;}
+        /** Format a server-selected private timer. Called only for the matching held identity.
+         * Return null for an unknown key or a locally removed module. */
+        default GunReadout ownerTimer(net.minecraft.world.item.ItemStack stack,ResourceLocation key,int ticks){return null;}
         /** Return null to keep the native liquid/FE page. hand is null for publicly visible views. */
         default GunReadout readout(net.minecraft.world.item.ItemStack stack,net.minecraft.world.InteractionHand hand,int equipChoice){
             String target=hand==null?null:target(stack,hand);
@@ -41,7 +44,7 @@ public final class RickTechnologyClientApi {
             return label==null?null:GunReadout.text(label);
         }
     }
-    public enum GunGlyph { TEXT, SLEEP, UNAVAILABLE, OVERHEATED, JAMMED, NO_FLUID, NO_POWER, ICON, LOADING, PASS, WALL }
+    public enum GunGlyph { TEXT, SLEEP, UNAVAILABLE, OVERHEATED, JAMMED, NO_FLUID, NO_POWER, ICON, LOADING, PASS, WALL, TIMER }
     public enum ScreenPriority { LOW, MEDIUM, HIGH }
 
     /** Icons use a square resource texture. White pixels take the screen ink and transparent pixels show the glass. */
@@ -52,7 +55,7 @@ public final class RickTechnologyClientApi {
         public GunReadout {
             Objects.requireNonNull(art); Objects.requireNonNull(priority);
             Objects.requireNonNull(first); Objects.requireNonNull(second);
-            if (art==GunGlyph.ICON) Objects.requireNonNull(texture,"screen icon texture");
+            if (art==GunGlyph.ICON || art==GunGlyph.TIMER) Objects.requireNonNull(texture,"screen icon texture");
         }
         public GunReadout(GunGlyph art,String first,String second) {
             this(art,first,second,switch (art) {
@@ -65,6 +68,10 @@ public final class RickTechnologyClientApi {
         public static GunReadout glyph(GunGlyph art){return new GunReadout(art,"","");}
         public static GunReadout icon(ResourceLocation texture,ScreenPriority priority){
             return new GunReadout(GunGlyph.ICON,"","",priority,texture);
+        }
+        /** Monochrome icon above an hourglass and time. The optional badge sits beside the icon. */
+        public static GunReadout timer(ResourceLocation texture,String badge,String time){
+            return new GunReadout(GunGlyph.TIMER,badge,time,ScreenPriority.MEDIUM,texture);
         }
         public GunReadout withPriority(ScreenPriority value){return new GunReadout(art,first,second,value,texture);}
         // Known blockers keep their agreed precedence even if two extensions contribute warnings.
@@ -108,6 +115,14 @@ public final class RickTechnologyClientApi {
     }
     private static final java.util.List<GunAppearance> GUN_APPEARANCE=new java.util.concurrent.CopyOnWriteArrayList<>();
     public static void registerGunAppearance(GunAppearance provider){GUN_APPEARANCE.add(java.util.Objects.requireNonNull(provider));}
+    public static GunReadout ownerTimer(net.minecraft.world.item.ItemStack stack,ResourceLocation key,java.util.UUID id,int ticks){
+        for(var provider:GUN_APPEARANCE){
+            if(!id.equals(provider.identity(stack)))continue;
+            var page=provider.ownerTimer(stack,key,ticks);
+            if(page!=null)return page;
+        }
+        return null;
+    }
     public static GunReadout inputReadout(net.minecraft.world.item.ItemStack stack,net.minecraft.world.InteractionHand hand){
         for(var provider:GUN_APPEARANCE){
             var page=provider.inputReadout(stack,hand);

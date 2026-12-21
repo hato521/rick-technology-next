@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "pattern": ["IGI", "GCG", "IRI"],
+  "key": {
+    "I": {"item": "minecraft:iron_ingot"},
+    "G": {"item": "minecraft:glass"},
+    "C": {"item": "minecraft:chest"},
+    "R": {"item": "minecraft:redstone"}
+  },
+  "result": {"item": "rick_technology:gun_cabinet", "count": 1}
+}

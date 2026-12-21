@@ -22,7 +22,8 @@ public record WaypointListPayload(InteractionHand hand, int maximum, WaypointSor
         for (int i = 0; i < count; i++) {
             entries.add(new PortalWaypoint(buffer.readUUID(), buffer.readUtf(32), buffer.readInt(), buffer.readInt(),
                     buffer.readInt(), buffer.readResourceLocation(), buffer.readBoolean(),
-                    buffer.readVarInt(), buffer.readLong()));
+                    buffer.readVarInt(), buffer.readLong(), buffer.readBoolean()
+                            ? new PortalWaypoint.Origin(buffer.readUUID(),buffer.readBoolean()) : null));
         }
         return new WaypointListPayload(hand, maximum, sortMode, descending, List.copyOf(entries));
     }
@@ -41,6 +42,11 @@ public record WaypointListPayload(InteractionHand hand, int maximum, WaypointSor
             buffer.writeBoolean(entry.horizontal());
             buffer.writeVarInt(entry.color());
             buffer.writeLong(entry.createdAt());
+            buffer.writeBoolean(entry.origin()!=null);
+            if (entry.origin()!=null) {
+                buffer.writeUUID(entry.origin().history());
+                buffer.writeBoolean(entry.origin().destination());
+            }
         }
     }
 

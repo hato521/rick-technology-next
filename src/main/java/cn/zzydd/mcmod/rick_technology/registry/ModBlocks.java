@@ -2,6 +2,7 @@ package cn.zzydd.mcmod.rick_technology.registry;
 
 import cn.zzydd.mcmod.rick_technology.RickPortalTechnology;
 import cn.zzydd.mcmod.rick_technology.block.SubAetherEmitterBlock;
+import cn.zzydd.mcmod.rick_technology.block.GunCabinetBlock;
 import cn.zzydd.mcmod.rick_technology.block.AetherCrystalGeneratorBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -14,6 +15,11 @@ import net.minecraftforge.registries.RegistryObject;
 public final class ModBlocks {
     public static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, RickPortalTechnology.MOD_ID);
+
+    public static final RegistryObject<GunCabinetBlock> GUN_CABINET = BLOCKS.register("gun_cabinet",
+            () -> new GunCabinetBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN)
+                    .strength(2.5f,6f).sound(SoundType.METAL).noOcclusion().lightLevel(state -> 5)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
 
     public static final RegistryObject<SubAetherEmitterBlock> SUB_AETHER_EMITTER = BLOCKS.register(
             "sub_aether_emitter",

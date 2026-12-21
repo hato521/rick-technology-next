@@ -1,6 +1,7 @@
 package cn.zzydd.mcmod.rick_technology.client.screen;
 
 import cn.zzydd.mcmod.rick_technology.client.waypoint.WaypointColors;
+import cn.zzydd.mcmod.rick_technology.history.PortalHistoryEntry;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunTier;
 import cn.zzydd.mcmod.rick_technology.network.WaypointListRequestPayload;
 import cn.zzydd.mcmod.rick_technology.network.WaypointMutationPayload;
@@ -52,6 +53,8 @@ public final class PortalWaypointListScreen extends Screen {
     private Screen pickerParent;
     private Component pickerHint;
     private Consumer<PortalWaypoint> pick;
+    private Component noteReceipt;
+    private long noteReceiptUntil;
 
     private record Slide(double from, int to, long start) {
         double at(long now) {
@@ -63,6 +66,12 @@ public final class PortalWaypointListScreen extends Screen {
 
     public void fixedFirst(UUID id) { fixedFirst = id; }
     public boolean picking() { return pick != null; }
+
+    void noteReceipt(Component message) {
+        noteReceipt = message;
+        noteReceiptUntil = Util.getMillis()+3600;
+    }
+
     public static PortalWaypointListScreen picker(PortalGunScreen gun, Screen previous, Component purpose, Consumer<PortalWaypoint> choose) {
         var menu = gun.getMenu();
         var screen = new PortalWaypointListScreen(gun, menu.hand(), menu.tier(), false);
@@ -223,14 +232,31 @@ public final class PortalWaypointListScreen extends Screen {
 
     private void createWaypoint() {
         if (minecraft == null || minecraft.player == null || waypoints.size() >= maximum) return;
-        int number = 1;
-        while (containsDefaultName(number)) number++;
-        String name = Component.translatable("gui.rick_technology.waypoint_default_name", number).getString();
-        PortalWaypoint draft = new PortalWaypoint(WaypointMutationPayload.NEW_ID, name,
+        PortalWaypoint draft = new PortalWaypoint(WaypointMutationPayload.NEW_ID, defaultName(),
                 minecraft.player.getBlockX(), minecraft.player.getBlockY(), minecraft.player.getBlockZ(),
                 minecraft.player.level().dimension().location(), defaultHorizontal,
                 WaypointColors.defaultFor(tier), System.currentTimeMillis());
         minecraft.setScreen(new PortalWaypointEditScreen(this, hand, draft, true));
+    }
+
+    PortalWaypoint historyDraft(PortalHistoryEntry.Endpoint end) {
+        return new PortalWaypoint(WaypointMutationPayload.NEW_ID, defaultName(), end.x(), end.y(), end.z(),
+                end.dimension(), end.horizontal(), WaypointColors.defaultFor(tier), System.currentTimeMillis());
+    }
+
+    UUID bookmark(PortalHistoryEntry entry, boolean destination) {
+        var origin = new PortalWaypoint.Origin(entry.id(),destination);
+        var end = destination ? entry.destination() : entry.source();
+        for (var point : waypoints) {
+            if (origin.equals(point.origin()) && point.matches(end)) return point.id();
+        }
+        return null;
+    }
+
+    String defaultName() {
+        int number = 1;
+        while (containsDefaultName(number)) number++;
+        return Component.translatable("gui.rick_technology.waypoint_default_name", number).getString();
     }
 
     private boolean containsDefaultName(int number) {
@@ -393,8 +419,15 @@ public final class PortalWaypointListScreen extends Screen {
         }
         if(heldRow>=0) drawRow(graphics,entries.get(scroll+heldRow),heldRow,rowY(heldRow),true,mouseX,mouseY);
         graphics.disableScissor();
-        graphics.drawString(font, Component.translatable("gui.rick_technology.waypoint_count",
-                waypoints.size(), maximum), columns.x(10), top + 220, 0xFFB9CED7, false);
+        if (noteReceipt != null && Util.getMillis() < noteReceiptUntil) {
+            var lines = font.split(noteReceipt,columns.span(334));
+            int y = top + (lines.size() == 1 ? 217 : 212);
+            for (var line : lines) {
+                graphics.drawString(font,line,columns.x(10),y,0xffa4f5b6,true);
+                if ((y += font.lineHeight+1) > top+224) break;
+            }
+        } else graphics.drawString(font, Component.translatable("gui.rick_technology.waypoint_count",
+                waypoints.size(), maximum), columns.x(10), top + 217, 0xFFB9CED7, false);
         scroller.draw(graphics);
         boolean preview=showPreview(hot, mouseX);
         rowHint=preview?List.of():null;

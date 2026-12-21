@@ -15,6 +15,9 @@ public final class ModRegistries {
     public static final RegistryObject<SimpleCraftingRecipeSerializer<MergePortalFluidRecipe>> MERGE_PORTAL_FLUID =
             RECIPES.register("merge_portal_fluid", () -> new SimpleCraftingRecipeSerializer<>(MergePortalFluidRecipe::new));
 
+    public static final RegistryObject<cn.zzydd.mcmod.rick_technology.item.UpgradePortalGunRecipe.Serializer> UPGRADE_GUN =
+            RECIPES.register("upgrade_portal_gun",cn.zzydd.mcmod.rick_technology.item.UpgradePortalGunRecipe.Serializer::new);
+
     private ModRegistries() {
     }
 

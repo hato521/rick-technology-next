@@ -12,8 +12,10 @@ import cn.zzydd.mcmod.rick_technology.network.ModNetworking;
 import cn.zzydd.mcmod.rick_technology.history.PortalHistoryEntry;
 import cn.zzydd.mcmod.rick_technology.util.EnergyFormat;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -37,6 +39,15 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
     private EditBox sourcePortalDistanceInput;
     private Button confirmButton;
     private Button randomButton;
+    private record LocationAction(Button button, Tooltip manual, Tooltip immediate) {
+        // Saving gear preferences does not rebuild the panel. Preserve the hover timer
+        // unless the effective preference has actually changed.
+        void hint(boolean autoSave) {
+            Tooltip tooltip = autoSave ? immediate : manual;
+            if (button.getTooltip() != tooltip) button.setTooltip(tooltip);
+        }
+    }
+    private final List<LocationAction> locations = new ArrayList<>();
     private boolean randomPending;
     private Component randomError;
     private long randomErrorUntil;
@@ -126,6 +137,47 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
     private int contentWidth() { return console.bodyWidth-12; }
     // At the minimum GUI size keep room for the extension status immediately below the action row.
     private int locateSpace() { return Mth.clamp(imageHeight-217,15,21); }
+    /** Register a fixed address during panel initialization. The extension supplies the destination
+     * and both hints. The panel applies the same draft and confirmation rules as "use current location". */
+    public void addLocationAction(Component text, ResourceLocation dimension, BlockPos position,
+                                  Tooltip manual, Tooltip immediate) {
+        BlockPos fixed = position.immutable();
+        locationButton(text, () -> locate(dimension, fixed), manual, immediate);
+    }
+
+    private void locationButton(Component text, Runnable action, Tooltip manual, Tooltip immediate) {
+        Button button = addRenderableWidget(GlassControls.button(0, 0, 1, 17, text, b -> action.run()));
+        var location = new LocationAction(button, manual, immediate);
+        location.hint(GearPreferences.autoSave());
+        locations.add(location);
+    }
+
+    // Group known locations on the left. The randomizer stays aligned to the right edge of Z.
+    private void arrangeLocations() {
+        int x = contentX(), y = topPos + 76, width = zInput.getX() + zInput.getWidth() - x;
+        int randomWidth = Math.min(font.width(randomButton.getMessage()) + 12, width / 2);
+        int space = width - randomWidth - 6 - 4 * (locations.size() - 1);
+        Button here = locations.get(0).button();
+        int required = locations.stream().mapToInt(l -> Math.max(42, font.width(l.button().getMessage()) + 12)).sum();
+        if (required > space) {
+            here.setMessage(Component.translatable("gui.rick_technology.locate_short"));
+        }
+        int remaining = locations.size();
+        for (var location : locations) {
+            Button b = location.button();
+            int desired = Math.max(42, font.width(b.getMessage()) + 12);
+            int reserved = Math.min(42, space / remaining) * (remaining - 1);
+            int used = Math.min(desired, space - reserved);
+            b.setPosition(x, y);
+            b.setWidth(used);
+            x += used + 4;
+            space -= used;
+            remaining--;
+        }
+        randomButton.setPosition(contentX() + width - randomWidth, y);
+        randomButton.setWidth(randomWidth);
+    }
+
     public Button addDimensionAction(Component text, java.util.function.BooleanSupplier visible, Runnable action) {
         Button button = addRenderableWidget(GlassControls.button(0, 0, 43, 20, text, ignored -> action.run()));
         dimensionActions.add(button);
@@ -196,9 +248,10 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
         xInput = coordinateBox(contentX(), rowY, target.x());
         yInput = coordinateBox(contentX()+column, rowY, target.y());
         zInput = coordinateBox(contentX()+2*column, rowY, target.z());
-        Component locate = Component.translatable("gui.rick_technology.locate_here");
-        addRenderableWidget(GlassControls.button(contentX(),rowY+22,Math.min(contentWidth(),font.width(locate)+12),17,
-                locate,button -> locateHere()));
+        locations.clear();
+        locationButton(Component.translatable("gui.rick_technology.locate_here"), this::locateHere,
+                Tooltip.create(Component.translatable("gui.rick_technology.locate_manual")),
+                Tooltip.create(Component.translatable("gui.rick_technology.locate_immediate")));
 
         if (minecraft != null && minecraft.getConnection() != null) {
             dimensions = new ArrayList<>(minecraft.getConnection().levels().stream()
@@ -244,11 +297,11 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
 
         Component randomLabel = Component.translatable("gui.rick_technology.random_hint",
                 ClientGameEvents.RANDOM_PORTAL_TARGET.getTranslatedKeyMessage());
-        randomButton=addRenderableWidget(GlassControls.button(contentX(), lower + 157,
-                Math.min(contentWidth(), font.width(randomLabel) + 12), 17, randomLabel, button -> randomTarget()));
+        randomButton=addRenderableWidget(GlassControls.button(0, 0, 1, 17, randomLabel, button -> randomTarget()));
         confirmButton = addTargetAction(Component.translatable("gui.rick_technology.confirm"),this::confirm);
         addTargetAction(Component.translatable("gui.rick_technology.waypoints"),this::openWaypoints);
         RickTechnologyClientApi.portalGunScreenExtension().initialize(this);
+        arrangeLocations();
         arrangeDimensionActions();
         EditBox[] fields={xInput,yInput,zInput,sourcePortalDistanceInput};
         for(int i=0;i<fields.length;i++){
@@ -318,10 +371,24 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
     private void locateHere() {
         if(minecraft.player==null)return;
         var player=minecraft.player;
-        var here=new PortalGunData.Target(player.getBlockX(),player.getBlockY(),player.getBlockZ(),
-                player.level().dimension().location(),terminalHorizontal);
-        // Submit just once even with autosave on. Do not derive a waypoint from matching coordinates.
-        if(!submit(here,legal[3],false,null,false))return;
+        locate(player.level().dimension().location(), player.blockPosition());
+    }
+
+    private void locate(ResourceLocation dimension, BlockPos pos) {
+        var here=new PortalGunData.Target(pos.getX(),pos.getY(),pos.getZ(),dimension,terminalHorizontal);
+        boolean saveNow = GearPreferences.autoSave();
+        if (saveNow) {
+            // A deliberate click still supersedes prior intent even at the same address.
+            if (!submit(here, legal[3], false, null, false)) return;
+        } else {
+            if (!selectable(here)) return;
+            // Only the panel draft changes. Retire an older edit timer and random reply
+            // without cancelling a server request or inheriting a same-address waypoint.
+            editTime = -1;
+            randomPending = false;
+            addressEdited = true;
+            resetConfirmation();
+        }
         clearRandomError();
         draftTarget=here;
         draftSourcePortalDistance=legal[3];
@@ -330,7 +397,8 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
             // BTC binds the active save and its dimension catalogue when the panel is built.
             rebuildWidgets();
         }else collect(true);
-        submitted();
+        if (saveNow) submitted();
+        else setFocused(null);
     }
 
     private void confirm() {
@@ -341,8 +409,15 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
 
     private void submitted(){
         setFocused(null);
-        confirmButton.setMessage(Component.translatable("gui.rick_technology.submitted"));
+        // Transmission alone does not mean the server accepted this address. Only the
+        // server sends the saved message, including when an extension redirects a target.
+        confirmButton.setMessage(Component.translatable("gui.rick_technology.target_submitted"));
         confirmFeedbackTicks=20;
+    }
+
+    private void resetConfirmation(){
+        confirmFeedbackTicks=0;
+        confirmButton.setMessage(Component.translatable("gui.rick_technology.confirm"));
     }
 
     private void openWaypoints() {
@@ -387,8 +462,11 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
     private boolean submit(PortalGunData.Target target,int distance,boolean automatic){
         return submit(target,distance,automatic,null,!addressEdited);
     }
+    private boolean selectable(PortalGunData.Target target){
+        return target != null && RickTechnologyClientApi.panelDimensions().stream().allMatch(p -> p.confirm(target.dimension()));
+    }
     private boolean submit(PortalGunData.Target target,int distance,boolean automatic,UUID waypoint,boolean keepWaypoint){
-        if(target==null||!RickTechnologyClientApi.panelDimensions().stream().allMatch(p->p.confirm(target.dimension())))return false;
+        if(!selectable(target))return false;
         editTime=-1;
         // Packets on the same connection are ordered. Compare against the newest in-flight value as well.
         if(automatic && keepWaypoint && target.equals(lastSubmitted) && distance==lastDistance)return true;
@@ -405,6 +483,8 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
         var screen=latestScreen.get();
         if(screen==null || screen.menu.containerId!=ack.menu() || screen.lastSequence!=ack.sequence())return;
         // A rejected value can be retried after a deliberate edit. Never write a reply into the editor.
+        if(screen.confirmFeedbackTicks>0 && (!ack.target().equals(screen.lastSubmitted) || ack.distance()!=screen.lastDistance))
+            screen.resetConfirmation();
         screen.lastSubmitted=ack.target();screen.lastDistance=ack.distance();
     }
     /** An explicit history/waypoint/extension destination is a user selection even with autosave disabled. */
@@ -553,13 +633,13 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
     protected void containerTick() {
         super.containerTick();
         if(randomError!=null&&net.minecraft.Util.getMillis()>=randomErrorUntil)clearRandomError();
-        if(editTime>=0 && GearPreferences.autoSave() && net.minecraft.Util.getMillis()-editTime>=450){
+        boolean autoSave = GearPreferences.autoSave();
+        for (var location : locations) location.hint(autoSave);
+        if(editTime>=0 && autoSave && net.minecraft.Util.getMillis()-editTime>=450){
             collect(false);submit(draftTarget,legal[3],true);
         }
         arrangeDimensionActions();
-        if (confirmFeedbackTicks > 0 && --confirmFeedbackTicks == 0) {
-            confirmButton.setMessage(Component.translatable("gui.rick_technology.confirm"));
-        }
+        if (confirmFeedbackTicks > 0 && --confirmFeedbackTicks == 0) resetConfirmation();
     }
 
     private void fieldLabel(GuiGraphics graphics, String key, int x, int y) {
@@ -579,13 +659,15 @@ public final class PortalGunScreen extends AbstractContainerScreen<PortalGunMenu
                 glass ? 0xffe1eff8 : PortalConsole.MUTED,glass);
         int lower=topPos+locateSpace();
         fieldLabel(graphics,"gui.rick_technology.dimension",x,lower+82);
-        fieldLabel(graphics,"gui.rick_technology.source_portal_distance",x,lower+124);
-        fieldLabel(graphics,"gui.rick_technology.blocks",x+43,lower+141);
+        if (x+46+font.width(Component.translatable("gui.rick_technology.blocks")) <= terminalDirectionButton.getX()) {
+            fieldLabel(graphics,"gui.rick_technology.source_portal_distance",x,lower+124);
+            fieldLabel(graphics,"gui.rick_technology.blocks",x+43,lower+141);
+        } else {
+            fieldLabel(graphics,"gui.rick_technology.distance_with_unit",x,lower+124);
+        }
         if(randomError!=null){
-            int errorX=randomButton.getX()+randomButton.getWidth()+6;
-            int available=x+w-errorX;
-            if(available>0)graphics.drawString(font,font.plainSubstrByWidth(randomError.getString(),available),
-                    errorX,randomButton.getY()+5,0xfff88980,false);
+            String error = font.plainSubstrByWidth(randomError.getString(), w);
+            graphics.drawString(font,error,x+w-font.width(error),lower+162,0xfff88980,true);
         }
         int line=topPos+imageHeight-15;
         for (var source : statusRows) {

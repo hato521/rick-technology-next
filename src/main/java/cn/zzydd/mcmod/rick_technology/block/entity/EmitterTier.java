@@ -4,26 +4,19 @@ import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
 import net.minecraft.util.Mth;
 
 public enum EmitterTier {
-    SUB_AETHER(2_000_000, 1_000, 8, 64, false),
-    SUPER_AETHER(100_000_000, 5_000, 8, 128, true);
+    SUB_AETHER(8, 64, false),
+    SUPER_AETHER(8, 128, true);
 
-    private final int defaultCapacity;
-    private final int defaultMaxRadius;
     private final int minRadius;
     private final int defaultRadius;
     private final boolean blocksAllPortalGuns;
 
-    EmitterTier(int defaultCapacity, int defaultMaxRadius, int minRadius,
-                int defaultRadius, boolean blocksAllPortalGuns) {
-        this.defaultCapacity = defaultCapacity;
-        this.defaultMaxRadius = defaultMaxRadius;
+    EmitterTier(int minRadius, int defaultRadius, boolean blocksAllPortalGuns) {
         this.minRadius = minRadius;
         this.defaultRadius = defaultRadius;
         this.blocksAllPortalGuns = blocksAllPortalGuns;
     }
 
-    // Capacity and radius are server-configurable; the fields above only serve
-    // as documentation of the default values used by ServerConfig.
     public int capacity() { return ServerConfig.emitterCapacity(this); }
     public int maxRadius() { return ServerConfig.maxEmitterRadius(this); }
     public int minRadius() { return minRadius; }

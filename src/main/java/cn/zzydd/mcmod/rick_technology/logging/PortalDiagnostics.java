@@ -4,6 +4,7 @@ import cn.zzydd.mcmod.rick_technology.Diagnostics;
 import cn.zzydd.mcmod.rick_technology.RickPortalTechnology;
 import cn.zzydd.mcmod.rick_technology.api.PortalFluidTransferEvent;
 import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle;
+import cn.zzydd.mcmod.rick_technology.api.PortalFire;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -39,7 +40,15 @@ public final class PortalDiagnostics {
 
     @SubscribeEvent
     public static void finished(PortalLifecycle.Finished event) {
-        if (Diagnostics.isDetailed()) Diagnostics.debug("PORTAL_REQUEST_FINISHED id={} opened={}", event.request.id, event.opened);
+        if (Diagnostics.isDetailed()) Diagnostics.debug("PORTAL_REQUEST_FINISHED id={} opened={} reason={}",
+                event.request.id, event.opened, event.reason);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void result(PortalFire.Result event) {
+        if (Diagnostics.isDetailed()) Diagnostics.debug("PORTAL_FIRE_RESULT owner={} hand={} id={} reason={} handled={}",
+                event.player.getUUID(), event.hand, event.request == null ? null : event.request.id,
+                event.reason, event.handled);
     }
 
     @SubscribeEvent

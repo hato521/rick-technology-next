@@ -41,6 +41,10 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.PROTOTYPE_PORTAL_GUN.get());
                         output.accept(ModItems.RICK_PORTAL_GUN.get());
                         output.accept(ModItems.EVIL_MORTY_PORTAL_GUN.get());
+                        output.accept(ModItems.GUN_CABINET.get());
+                        output.accept(ModItems.GUN_SHELL.get());
+                        output.accept(cn.zzydd.mcmod.rick_technology.api.GunModels.shell(
+                                cn.zzydd.mcmod.rick_technology.api.GunModels.GARAGE));
                         output.accept(ModItems.AETHER_CRYSTAL_GENERATOR.get());
                     })
                     .build()

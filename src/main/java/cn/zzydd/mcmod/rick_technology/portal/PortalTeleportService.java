@@ -48,7 +48,7 @@ public final class PortalTeleportService {
         PortalEntity partner = PortalPairService.partner(portal);
         boolean paired = partner != null && portal.pairId().equals(partner.pairId())
                 && PortalPairService.partner(partner) == portal;
-        boolean enabled = paired
+        boolean enabled = paired && (!portal.isPersonalPassage() || portal.passage().ready())
                 && portal.pairOpeningOrder() != 0 && partner.pairOpeningOrder() != 0
                 && !portal.pairSealed() && !partner.pairSealed()
                 && portal.acceptsPassagePhase()
@@ -100,6 +100,7 @@ public final class PortalTeleportService {
     }
 
     static TraversalResult tryTeleport(Entity entity, PortalEntity source, Vec3 entryCenter) {
+        if (source.isPersonalPassage() && !source.passage().accepts(entity, source)) return TraversalResult.BLOCKED;
         PortalEntity target = PortalPairService.partner(source);
         if (!liveTraversal(entity, source, target)) return TraversalResult.BLOCKED;
         var crossing = PortalLifecycle.post(new PortalLifecycle.Traversing(entity, source, target));
@@ -107,7 +108,13 @@ public final class PortalTeleportService {
             source.rejectMovement(entity, true);
             return TraversalResult.BLOCKED;
         }
-        return crossing.run(() -> move(entity, source, target, entryCenter));
+        try {
+            return crossing.run(() -> move(entity, source, target, entryCenter));
+        } finally {
+            // Keep both faces through Traversed, snapshots, visuals and the enclosing travel scopes.
+            // Only confirmed placement consumes the one-way link. A veto must never impersonate arrival.
+            if (source.isPersonalPassage()) source.passage().afterTraversal();
+        }
     }
 
     private static boolean liveTraversal(Entity entity, PortalEntity source, PortalEntity target) {
@@ -119,6 +126,7 @@ public final class PortalTeleportService {
     /** Ask the ordinary admission policies and run their scopes only around the loaded exit query.
      * No transit or use notification is emitted while observing. */
     static Vec3 peekExit(ServerPlayer player, PortalEntity source, PortalEntity target, Vec3 entrySide, Vec3 lockedSide) {
+        if (source.isPersonalPassage()) return null;
         if (!liveTraversal(player, source, target) || !(target.level() instanceof ServerLevel level)) return null;
         var placement = new PortalPlacementService.Placement(target.position(), target.normal());
         for (var chunk : PortalPlacementRules.requiredChunks(placement)) {
@@ -226,10 +234,22 @@ public final class PortalTeleportService {
             // are identical. An in-world correction keeps the camera, input and tracking intact.
             if (entity instanceof ServerPlayer player) {
                 player.connection.teleport(destination.x, destination.y, destination.z, yaw, pitch);
+                // 同维穿门后，确认包只更新 lastGood。下一连接刻前已经可能收到出口的第一步。
+                // 以服务端实际落点更新两个基准，保留原版确认序号、速度检查和后续运动。
+                player.connection.resetPosition();
             } else {
                 entity.moveTo(destination.x, destination.y, destination.z, yaw, pitch);
             }
             moved = entity;
+        } else if (source.isPersonalPassage()) {
+            var passage = source.passage();
+            if (!passage.begin(entity, source)) return TraversalResult.BLOCKED;
+            try {
+                moved = changeWorld(entity, targetLevel, target, destination, transformedVelocity, yaw, pitch, false);
+                if (moved != entity || moved.level() != targetLevel || !passage.used()) return TraversalResult.BLOCKED;
+            } finally {
+                passage.finish();
+            }
         } else {
             moved = changeWorld(entity, targetLevel, target, destination, transformedVelocity, yaw, pitch, grantsYellowPass);
         }
@@ -300,6 +320,9 @@ public final class PortalTeleportService {
                                       float teleportYaw,
                                       java.util.function.Function<Boolean, Entity> defaultEntity) {
                 Entity placed = defaultEntity.apply(false);
+                // A level's join event may be cancelled even after vanilla has changed
+                // the dimension key. Confirm membership before any inventory settlement.
+                if (target.isPersonalPassage()) target.passage().arrived(placed);
                 placed.setDeltaMovement(transformedVelocity);
                 placed.setYRot(yaw);
                 placed.setXRot(pitch);
@@ -309,6 +332,7 @@ public final class PortalTeleportService {
                 return placed;
             }
         };
+        if (target.isPersonalPassage()) target.passage().bind(teleporter);
         return target.style() == PortalStyle.YELLOW
                 ? RickTechnologyApi.withExtremeCoordinateTransition(entity,
                 () -> entity.changeDimension(targetLevel, teleporter))
@@ -380,6 +404,7 @@ public final class PortalTeleportService {
     /** Read-only. Predict with the same body, offsets, both sides and collision checks as the real transition.
      * Floating exits are valid: no floor/support condition is part of this test. */
     static boolean fitsAtExit(Entity entity, PortalEntity source) {
+        if (source.isPersonalPassage() && !source.passage().accepts(entity, source)) return false;
         PortalEntity target = PortalPairService.partner(source);
         if (target == null || !(target.level() instanceof ServerLevel level) || !target.transmissionEnabled()) return false;
         Vec3 center = entity.getBoundingBox().getCenter();

@@ -5,7 +5,7 @@ import cn.zzydd.mcmod.rick_technology.api.PortalTargetCommitted;
 import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle;
 import cn.zzydd.mcmod.rick_technology.api.RickTechnologyApi;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
-import cn.zzydd.mcmod.rick_technology.portal.PortalPairService;
+import cn.zzydd.mcmod.rick_technology.api.PortalFire;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
@@ -100,7 +100,7 @@ public final class PlayerPortalTarget {
         // A green selection of an external favorite can change routing even at identical coordinates.
         boolean changed = !data.equals(previous);
         if (automatic && !changed) return false;
-        PortalPairService.cancelRequest(player);
+        if (!PortalFire.supersede(player)) return false;
         if (changed) {
             player.getPersistentData().put(KEY, data);
             if (data.contains("gunDimensions") || previous.contains("gunDimensions"))

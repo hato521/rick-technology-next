@@ -1,5 +1,8 @@
 package cn.zzydd.mcmod.rick_technology.client.gun;
 
+import cn.zzydd.mcmod.rick_technology.client.api.GunModelDefinition.Core;
+import net.minecraft.world.item.ItemDisplayContext;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -30,9 +33,13 @@ public final class CoreRenderer implements AutoCloseable {
     public boolean ready(){return shader!=null;}
 
     public void draw(Matrix4f mount,Matrix4f projection,CoreMotion clock,boolean yellow,boolean compact,boolean shell,float light) {
-        draw(mount,projection,clock,yellow,compact,shell,light,false);
+        draw(mount,projection,clock,yellow,compact,Core.STANDARD,light,ItemDisplayContext.NONE,shell);
     }
-    void draw(Matrix4f mount,Matrix4f projection,CoreMotion clock,boolean yellow,boolean compact,boolean shell,float light,boolean icon) {
+    void draw(Matrix4f mount,Matrix4f projection,CoreMotion clock,boolean yellow,boolean compact,Core core,float light,ItemDisplayContext context) {
+        draw(mount,projection,clock,yellow,compact,core,light,context,core!=Core.ENERGY_ONLY);
+    }
+    private void draw(Matrix4f mount,Matrix4f projection,CoreMotion clock,boolean yellow,boolean compact,Core core,
+                      float light,ItemDisplayContext context,boolean shell) {
         if(shader==null)return;
         int index=compact?1:0;
         if(meshes[index]==null)meshes[index]=new CoreGeometry(compact);
@@ -54,7 +61,8 @@ public final class CoreRenderer implements AutoCloseable {
             shader.safeGetUniform("Ages").set(clock.ages);
             shader.safeGetUniform("Seeds").set(clock.seeds);
             shader.safeGetUniform("Light").set(light);
-            specimen(geometry,mount,projection,yellow?1:0,shell,compact,icon);
+            shader.safeGetUniform("Cylinder").set(core==Core.CYLINDER?1:0);
+            specimen(geometry,mount,projection,yellow?1:0,shell,compact,context,core);
         } finally {
             VertexBuffer.unbind();
             RenderSystem.setShaderTexture(0,previousTexture);
@@ -65,20 +73,23 @@ public final class CoreRenderer implements AutoCloseable {
             if(!blend)RenderSystem.disableBlend();
         }
     }
-    private void specimen(CoreGeometry geometry,Matrix4f mount,Matrix4f projection,float gold,boolean shell,boolean compact,boolean icon) {
+    private void specimen(CoreGeometry geometry,Matrix4f mount,Matrix4f projection,float gold,boolean shell,boolean compact,ItemDisplayContext context,Core core) {
+        boolean icon=context==ItemDisplayContext.GUI;
         shader.safeGetUniform("Gold").set(gold);
         RenderSystem.depthMask(true);
-        layer(geometry.socket,0,mount,projection);
-        // Only opaque surfaces write depth. The two sides of the shell bracket the actual interior.
+        if(core==Core.STANDARD)layer(geometry.socket,0,mount,projection);
+        var outer=core==Core.CYLINDER?geometry.cylinder:geometry.glass;
         RenderSystem.depthMask(false);
-        if(shell&&!icon)layer(geometry.glass,3,mount,projection);
+        if(shell&&!icon)layer(outer,3,mount,projection);
         RenderSystem.depthMask(true);
         layer(geometry.nucleus,1,mount,projection);
         layer(geometry.strands,2,mount,projection);
         RenderSystem.depthMask(false);
         if(!compact)layer(geometry.strands,5,mount,projection);
         if(!icon)layer(geometry.nucleus,6,mount,projection);
-        if(shell)layer(geometry.glass,4,mount,projection);
+        // 展示框有时在物品后提交背板。罐壁背面可能已经穿过背板，仅在画完内部后写入正面深度。
+        if(context==ItemDisplayContext.FIXED && core==Core.CYLINDER)RenderSystem.depthMask(true);
+        if(shell)layer(outer,4,mount,projection);
     }
     private void layer(VertexBuffer mesh,int part,Matrix4f matrix,Matrix4f projection) {
         shader.safeGetUniform("Part").set(part);

@@ -2,6 +2,9 @@ package cn.zzydd.mcmod.rick_technology.client;
 
 import cn.zzydd.mcmod.rick_technology.RickPortalTechnology;
 import cn.zzydd.mcmod.rick_technology.client.screen.PortalGunScreen;
+import cn.zzydd.mcmod.rick_technology.client.screen.GunCabinetScreen;
+import cn.zzydd.mcmod.rick_technology.client.render.GunCabinetRenderer;
+import cn.zzydd.mcmod.rick_technology.registry.ModBlockEntities;
 import cn.zzydd.mcmod.rick_technology.client.screen.SubAetherEmitterScreen;
 import cn.zzydd.mcmod.rick_technology.client.screen.AetherCrystalGeneratorScreen;
 import cn.zzydd.mcmod.rick_technology.registry.ModMenus;
@@ -21,6 +24,8 @@ public final class ClientModEvents {
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             MenuScreens.register(ModMenus.PORTAL_GUN.get(), PortalGunScreen::new);
+            MenuScreens.register(ModMenus.GUN_CABINET.get(), GunCabinetScreen::new);
+            MenuScreens.register(ModMenus.CABINET_STORAGE.get(), cn.zzydd.mcmod.rick_technology.client.screen.CabinetStorageScreen::new);
             MenuScreens.register(ModMenus.SUB_AETHER_EMITTER.get(), SubAetherEmitterScreen::new);
             MenuScreens.register(ModMenus.AETHER_CRYSTAL_GENERATOR.get(), AetherCrystalGeneratorScreen::new);
         });
@@ -35,6 +40,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.PORTAL.get(), PortalRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.GUN_CABINET.get(), GunCabinetRenderer::new);
         event.registerEntityRenderer(ModEntities.PEEK_HEAD.get(), cn.zzydd.mcmod.rick_technology.client.peek.PeekHeadRenderer::new);
     }
 

@@ -3,6 +3,7 @@ in vec3 local,eye,eyeNormal;
 in vec4 pigment;
 in float along,life,nearness;
 uniform int Part;
+uniform int Cylinder;
 uniform float Gold,Strength,Time,FoldCycle,Light;
 uniform sampler2D Sampler0;
 out vec4 fragColor;
@@ -78,6 +79,17 @@ void main() {
         float alpha=back?.042+.16*lip:.066+.33*rim+.27*strip+.21*lip;
         vec3 tint=palette(vec3(.28,.70,.43),vec3(.76,.58,.22));
         vec3 reflection=mix(tint,vec3(.84,.93,.87),.67*lip+.28*strip);
+        if(Cylinder!=0) {
+            // Suspended fluid against the cylindrical wall. Object coordinates keep both sides
+            // continuous around the seam and the clock follows the live six-step energy account.
+            float w=6.28318*FoldCycle;
+            vec3 q=vec3(local.x*2.4,local.y*2.1,local.z*2.4);
+            float swirl=noise3(q+vec3(.55*sin(w+local.y),.52*cos(w+local.x*2.),.5*cos(w)));
+            float line=1.-smoothstep(.013,.085,abs(swirl-.51));
+            vec3 fluid=emissive(mix(mix(deep,mid,swirl),hot,line*.82));
+            reflection=mix(fluid,reflection,clamp(.09+.6*lip+.4*strip,0.,1.));
+            alpha=clamp(alpha+(back?.44:.26)+.24*swirl+.20*line,0.,.96);
+        }
         fragColor=vec4(reflection,alpha);
     }
 }

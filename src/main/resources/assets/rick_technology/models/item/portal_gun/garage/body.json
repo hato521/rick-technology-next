@@ -1,0 +1,134 @@
+{
+  "loader": "forge:obj",
+  "model": "rick_technology:models/item/portal_gun/garage/body.obj",
+  "automatic_culling": false,
+  "shade_quads": true,
+  "flip_v": true,
+  "emissive_ambient": true,
+  "gui_light": "front",
+  "textures": {
+    "finish": "rick_technology:item/portal_gun/garage/finish",
+    "particle": "rick_technology:item/portal_gun/garage/finish"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        15,
+        24,
+        -8
+      ],
+      "translation": [
+        1.18,
+        -1.47,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.8,
+        2.15,
+        0
+      ],
+      "scale": [
+        0.345,
+        0.345,
+        0.345
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        -0.94,
+        -1.52,
+        0
+      ],
+      "scale": [
+        0.47,
+        0.47,
+        0.47
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        -12
+      ],
+      "translation": [
+        0.2,
+        2.5,
+        -1.0
+      ],
+      "scale": [
+        0.41,
+        0.41,
+        0.41
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        12
+      ],
+      "translation": [
+        0.2,
+        2.5,
+        -1.0
+      ],
+      "scale": [
+        0.41,
+        0.41,
+        0.41
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        12,
+        -90,
+        14
+      ],
+      "translation": [
+        -1.58,
+        2.25,
+        0.68
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        12,
+        90,
+        -14
+      ],
+      "translation": [
+        -1.58,
+        2.25,
+        0.68
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  }
+}

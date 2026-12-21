@@ -3,6 +3,7 @@ package cn.zzydd.mcmod.rick_technology.waypoint;
 import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
 import cn.zzydd.mcmod.rick_technology.api.PortalReferencesChanged;
 import cn.zzydd.mcmod.rick_technology.snapshot.SnapshotServer;
+import cn.zzydd.mcmod.rick_technology.menu.PortalGunMenu;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -32,7 +33,8 @@ public final class PortalWaypointStore {
             result.add(new PortalWaypoint(entry.getUUID("id"), entry.getString("name"),
                     entry.getInt("x"), entry.getInt("y"), entry.getInt("z"), dimension,
                     entry.getBoolean("horizontal"), Math.max(0, Math.min(entry.getInt("color"), 15)),
-                    entry.getLong("created_at")));
+                    entry.getLong("created_at"), entry.hasUUID("history")
+                            ? new PortalWaypoint.Origin(entry.getUUID("history"),entry.getBoolean("destination")) : null));
         }
         return result;
     }
@@ -47,8 +49,10 @@ public final class PortalWaypointStore {
         if (entries.size() >= ServerConfig.maxWaypointsPerPlayer() || !validName(name)) return false;
         // New waypoints are inserted at the top of the custom order.
         UUID id=UUID.randomUUID();
-        entries.add(0, new PortalWaypoint(id, name.trim(), x, y, z, dimension,
-                horizontal, Math.max(0, Math.min(color, 15)), System.currentTimeMillis()));
+        var point = new PortalWaypoint(id, name.trim(), x, y, z, dimension,
+                horizontal, Math.max(0, Math.min(color, 15)), System.currentTimeMillis());
+        if (player.containerMenu instanceof PortalGunMenu menu) point = menu.bookmarks.withOrigin(point);
+        entries.add(0, point);
         save(player, entries);
         SnapshotServer.local(player,id,capture);
         return true;
@@ -65,10 +69,12 @@ public final class PortalWaypointStore {
         for (int i = 0; i < entries.size(); i++) {
             PortalWaypoint old = entries.get(i);
             if (!old.id().equals(id)) continue;
+            boolean moved = old.x()!=x || old.y()!=y || old.z()!=z
+                    || !old.dimension().equals(dimension) || old.horizontal()!=horizontal;
             entries.set(i, new PortalWaypoint(old.id(), name.trim(), x, y, z, dimension,
-                    horizontal, Math.max(0, Math.min(color, 15)), old.createdAt()));
+                    horizontal, Math.max(0, Math.min(color, 15)), old.createdAt(), moved ? null : old.origin()));
             save(player, entries);
-            if(old.x()!=x || old.y()!=y || old.z()!=z || !old.dimension().equals(dimension) || old.horizontal()!=horizontal){
+            if(moved){
                 PlayerPortalTarget.detach(player,id);
                 SnapshotServer.resetPoint(player,id,false);
                 SnapshotServer.local(player,id,capture);
@@ -178,6 +184,10 @@ public final class PortalWaypointStore {
             tag.putBoolean("horizontal", entry.horizontal());
             tag.putInt("color", entry.color());
             tag.putLong("created_at", entry.createdAt());
+            if (entry.origin() != null) {
+                tag.putUUID("history",entry.origin().history());
+                tag.putBoolean("destination",entry.origin().destination());
+            }
             list.add(tag);
         }
         data.put(ENTRIES_KEY, list);

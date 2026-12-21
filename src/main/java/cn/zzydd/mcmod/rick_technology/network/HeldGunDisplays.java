@@ -21,7 +21,7 @@ import net.minecraftforge.network.PacketDistributor;
 import java.util.*;
 
 /** Server game thread only. A portal request identifies its pair and originating stack.
- * The public snapshot contains only what the little screen is actually showing. */
+ * Hand.observer is always a public page, including when a watcher starts tracking late. */
 @Mod.EventBusSubscriber(modid="rick_technology")
 public final class HeldGunDisplays {
     private static final ResourceLocation LIQ=GunScreenOptions.FLUID, FE=GunScreenOptions.ENERGY;
@@ -154,7 +154,7 @@ public final class HeldGunDisplays {
                 if (!green(gun)) {
                     if (hand.gun!=ItemStack.EMPTY) {
                         hand.bind(ItemStack.EMPTY,-1,now);
-                        publish(p,side,hand,Page.glyph(Art.CLEAR),0);
+                        publish(p,side,hand,Page.glyph(Art.CLEAR),0,false);
                         hand.sent=null;
                     }
                     continue;
@@ -164,9 +164,11 @@ public final class HeldGunDisplays {
                     hand.world=p.level(); hand.sent=null; hand.observer=null; hand.readings=null;
                     hand.rotation.equip(now);
                 }
-                if (hand.readings==null || (p.tickCount&3)==0) sample(p,side,hand);
-                Page page=choose(p,hand,shot,remaining,now);
-                publish(p,side,hand,page,aimed==0?0:now+aimed);
+                if (hand.readings==null || (p.tickCount&3)==0 || now>=hand.readings.sampleAt()) sample(p,side,hand);
+                Page override=override(p,hand,shot,remaining,now);
+                Page page=override!=null?override:hand.rotation.select(hand.readings.pages,now,
+                        cn.zzydd.mcmod.rick_technology.config.GearSettings.display(p));
+                publish(p,side,hand,page,aimed==0?0:now+aimed,override==null);
             }
         }
     }
@@ -181,7 +183,7 @@ public final class HeldGunDisplays {
         status.pages.putAll(status.background);
         hand.readings=status;
     }
-    private static Page choose(ServerPlayer p,Hand hand,Shot shot,int remaining,long now) {
+    private static Page override(ServerPlayer p,Hand hand,Shot shot,int remaining,long now) {
         var status=hand.readings;
         Page override=null;
         if (shot!=null && shot.gun()==hand.gun && now<shot.until()) override=shot.page();
@@ -209,21 +211,24 @@ public final class HeldGunDisplays {
             return override;
         }
         if (p.containerMenu instanceof PortalGunMenu || status.panelOpen) hand.rotation.wake(now);
-        return hand.rotation.select(status.pages,now,cn.zzydd.mcmod.rick_technology.config.GearSettings.display(p));
+        return null;
     }
-    private static void publish(ServerPlayer p,InteractionHand side,Hand hand,Page page,long aimedDeadline) {
-        // The holder renders the crosshair locally every frame. Spectators receive only the
-        // resulting display, so aiming never discloses the owner's portal list to trackers.
-        if (hand.sent==null || !hand.sent.page().equals(page)) {
-            hand.sent=new GunScreenPacket(p.getUUID(),p.getId(),side,hand.slot,hand.equipChoice,page);
+    private static void publish(ServerPlayer p,InteractionHand side,Hand hand,Page page,long aimedDeadline,boolean passive) {
+        // Keep the ordinary selection running under a private timer. Never cache its key,
+        // deadline or gun identity in the tracker packet, even for a passive/idle selection.
+        var readings=hand.readings;
+        boolean input=readings!=null && readings.input!=null && time(p)<readings.inputUntil;
+        Page holder=passive && readings.focusedTimer()!=null?readings.focusedTimer():page;
+        if (input && holder.art()==Art.OWNER_TIMER) holder=readings.input;
+        if (page.art()==Art.OWNER_TIMER) page=readings.pages.get(LIQ);
+        if (hand.sent==null || !hand.sent.page().equals(holder)) {
+            hand.sent=new GunScreenPacket(p.getUUID(),p.getId(),side,hand.slot,hand.equipChoice,holder);
             ModNetworking.channel().send(PacketDistributor.PLAYER.with(()->p),hand.sent);
         }
         var visible=aimedDeadline>0?Page.timed(Art.AIMED_COUNTDOWN,aimedDeadline):page;
-        var readings=hand.readings;
-        if (aimedDeadline==0 && readings!=null && readings.input!=null && time(p)<readings.inputUntil
-                && visible.acceptsInput()) visible=readings.input;
+        if (aimedDeadline==0 && input && visible.acceptsInput()) visible=readings.input;
         if (hand.observer!=null && hand.observer.page().equals(visible)) return;
-        hand.observer=visible==page?hand.sent:new GunScreenPacket(p.getUUID(),p.getId(),side,hand.slot,hand.equipChoice,visible);
+        hand.observer=visible==holder?hand.sent:new GunScreenPacket(p.getUUID(),p.getId(),side,hand.slot,hand.equipChoice,visible);
         ModNetworking.channel().send(PacketDistributor.TRACKING_ENTITY.with(()->p),hand.observer);
     }
     private HeldGunDisplays() {}

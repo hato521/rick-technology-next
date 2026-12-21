@@ -8,7 +8,7 @@ final class CoreGeometry implements AutoCloseable {
     static final VertexFormat FORMAT = DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL;
     static final int LANES = 9;
     private static final int WHITE = 0xffffff;
-    final VertexBuffer socket, nucleus, strands, glass;
+    final VertexBuffer socket, nucleus, strands, glass, cylinder;
     private final BufferBuilder builder = new BufferBuilder(180_000);
 
     private final boolean compact;
@@ -27,6 +27,7 @@ final class CoreGeometry implements AutoCloseable {
             vertex(b,x,y,z,u,v,WHITE,x,y,z);
         }));
         glass = upload(b -> glass(surface(b),compact));
+        cylinder = upload(b -> cylinder(surface(b),compact,1));
         strands = upload(b -> {
             for (int i=0; i<LANES; i++) {
                 tube(b,i,false);
@@ -61,6 +62,10 @@ final class CoreGeometry implements AutoCloseable {
                 .normal((float)nx,(float)ny,(float)nz).endVertex();
     }
 
+    // 罐的金属上下盖由型号外壳提供。光影材质与原生 VBO 共用同一壁面。
+    static void cylinder(SurfaceVertex out,boolean compact,int rows){
+        grid(compact?16:48,rows,(u,v)->glassVertex(out,u,1.90*v,.68,0));
+    }
     static void glass(SurfaceVertex out,boolean compact){
         grid(compact?16:48,1,(u,v)->glassVertex(out,u,.065+1.315*v,.68,0));
         grid(compact?16:48,compact?5:14,(u,v)->{
@@ -112,5 +117,5 @@ final class CoreGeometry implements AutoCloseable {
         }
     }
 
-    @Override public void close(){socket.close();nucleus.close();strands.close();glass.close();}
+    @Override public void close(){socket.close();nucleus.close();strands.close();glass.close();cylinder.close();}
 }

@@ -1,13 +1,13 @@
 package cn.zzydd.mcmod.rick_technology.portal;
 
 import cn.zzydd.mcmod.rick_technology.network.FacePalette;
-import cn.zzydd.mcmod.rick_technology.advancement.ModAdvancements;
+import cn.zzydd.mcmod.rick_technology.api.PortalEndpoint;
+import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle;
 import cn.zzydd.mcmod.rick_technology.api.RickTechnologyApi;
 import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.CloseReason;
 import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
 import cn.zzydd.mcmod.rick_technology.registry.ModSoundEvents;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -27,7 +27,6 @@ import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -101,10 +100,23 @@ public final class PortalEntity extends Entity {
     private boolean beforeCloseEarly;
     @Nullable private CloseReason committedClose;
 
+    // Owned by this endpoint. Actual travel uses EntityPortalData on the traveller.
+    @Nullable UUID initialOverlap;
     private boolean legacyClosing;
     private boolean emergencyEntrance;
     private boolean emergencyPair;
     private boolean specialtyDisplay;
+    // Temporary, non-gun passages use the caller's live contract instead of persistent Forge
+    // entity tickets. Saving either endpoint would leave a public door without its contract.
+    @Nullable private PersonalPassage passage;
+    void attach(PersonalPassage value) {
+        passage = value;
+        ticketValidated = true;
+        markSpecialtyDisplay();
+    }
+    @Nullable PersonalPassage passage() { return passage; }
+    public boolean isPersonalPassage() { return passage != null; }
+    @Override public boolean shouldBeSaved() { return passage == null && super.shouldBeSaved(); }
     private boolean pairSealed;
     private long pairOpeningOrder;
     private final java.util.Map<ServerPlayer, Long> floorSteps = new java.util.IdentityHashMap<>();
@@ -146,12 +158,22 @@ public final class PortalEntity extends Entity {
                 PortalFootprint.WALL_HALF_THICKNESS + 1e-5) >= 0;
     }
 
+    // 脚心按完整轮廓判断是否已在门内。开门时尚未展开，实际通行仍要再验当前轮廓。
+    boolean coversFloor(Vec3 feet) {
+        return normal() == Direction.UP && underFeet(feet, 1);
+    }
+
     boolean standsOnFloor(Entity mover) {
         return normal() == Direction.UP && mover instanceof ServerPlayer && underFeet(mover.position(), visualScale(0));
     }
 
     boolean floorStep(Entity mover, Vec3 previousFeet, boolean acceptedMove) {
         if (normal() != Direction.UP || !(mover instanceof ServerPlayer p) || !p.isAlive() || !acceptsPassagePhase()) return false;
+        // 门内起步的潜行者可以安全走出。只取消平移的脚步等待，保留落下、门墙与关门处理。
+        if (p.isShiftKeyDown() && Math.abs(previousFeet.y - p.getY()) <= 1e-6 && underFeet(previousFeet, 1)) {
+            finishFloorStep(p);
+            return false;
+        }
         Long seen = floorSteps.get(p);
         if (seen == null && !acceptedMove) return false;
         Vec3 feet = p.position();
@@ -201,6 +223,7 @@ public final class PortalEntity extends Entity {
 
     public void configure(UUID ownerId, UUID pairId, UUID partnerId, ResourceLocation partnerDimension,
                           PortalStyle style, Direction normal, Vec3 center) {
+        initialOverlap = null;
         this.ownerId = ownerId;
         this.pairId = pairId;
         this.partnerId = partnerId;
@@ -221,6 +244,7 @@ public final class PortalEntity extends Entity {
         entityData.set(PHASE_TICKS, 0);
         entityData.set(TRANSMISSION_ENABLED, false);
         setPos(center.x, center.y, center.z);
+        if (!level().isClientSide) PortalLifecycle.post(new PortalEndpoint.Configured(this));
     }
 
     @Override
@@ -308,7 +332,7 @@ public final class PortalEntity extends Entity {
         }
         if (!awaitingPartner) lifetimeTicks++;
 
-        if ((phase != PHASE_CLOSING || entityData.get(HELD_CLOSE)) && !awaitingPartner
+        if (passage == null && (phase != PHASE_CLOSING || entityData.get(HELD_CLOSE)) && !awaitingPartner
                 && lifetimeTicks >= lifetimeLimit()) {
             PortalPairService.beginClosing(this, null, cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.CloseReason.EXPIRED);
         } else if (phase == PHASE_REWINDING_CLOSE && phaseTicks <= 0) {
@@ -330,8 +354,8 @@ public final class PortalEntity extends Entity {
         long gameTime = level().getGameTime();
         if (gameTime % 5 == 0) {
             bodyWalls.prune(this, gameTime);
-            // Earlier 1.0.2 extensions inject into javac's first closing-filter lambda in this
-            // class. An iterator keeps their binary target intact when paired with this base.
+            // floorStep accepts one tick between contacts. Retire older entries here, including
+            // travellers who left this door without triggering another local movement check.
             if (!floorSteps.isEmpty()) {
                 var it=floorSteps.values().iterator();
                 while(it.hasNext()) if(gameTime-it.next()>1) it.remove();
@@ -340,6 +364,7 @@ public final class PortalEntity extends Entity {
         if (acceptsPassagePhase() && !awaitingPartner && gameTime % 5 == 0) {
             PortalPairService.refreshTransmissionState(this);
         }
+        if (initialOverlap != null) InitialOverlap.afterMovement(this, initialOverlap);
     }
 
     /** A direct, single-end cleanup cannot authorize a paired cut. */
@@ -530,53 +555,10 @@ public final class PortalEntity extends Entity {
 
     boolean usesShapedClose() { return currentAperture != null; }
 
-    private cn.zzydd.mcmod.rick_technology.config.PortalClosingDamageMode severanceMode() {
-        return ServerConfig.portalClosingDamageMode();
-    }
-
-    private float severanceScale() { return lastClosingFace; }
-
-    void severIntersectingEntities(@Nullable LivingEntity closer, List<PortalPeek.Session> peeks, Set<UUID> attempted) {
-        if (!(level() instanceof ServerLevel serverLevel) || isRemoved()) return;
-        var mode = severanceMode();
-        if (mode == cn.zzydd.mcmod.rick_technology.config.PortalClosingDamageMode.OFF) return;
-        // A virtual head is never a second geometry candidate. Only its still-current session
-        // makes the real player eligible for severance and the advancement.
-        for (var peek : peeks) {
-            var player = peek.player();
-            var current = PortalPeek.session(player);
-            if (peek.viewReady() && peek.source() == this && current != null && current.id().equals(peek.id()) && player.isAlive()
-                    && canSeverDuringClose(mode, player) && attempted.add(player.getUUID())) {
-                applySeverance(serverLevel, player, closer, true);
-            }
-        }
-        float scale = severanceScale();
-        if (scale <= 0) return;
-        for (LivingEntity living : serverLevel.getEntitiesOfClass(LivingEntity.class, apertureBounds(lastClosingCenter, scale).inflate(.08))) {
-            if (living instanceof cn.zzydd.mcmod.rick_technology.entity.PortalPeekHead || !living.isAlive()
-                    || !PortalFootprint.intersects(normal(), lastClosingCenter, scale, living.getBoundingBox(), 0.12)
-                    || !canSeverDuringClose(mode, living) || !attempted.add(living.getUUID())) continue;
-            applySeverance(serverLevel, living, closer, false);
-        }
-    }
-
-    private boolean canSeverDuringClose(cn.zzydd.mcmod.rick_technology.config.PortalClosingDamageMode mode, LivingEntity living) {
-        return mode.canSever(living);
-    }
-
-    private void applySeverance(ServerLevel level, LivingEntity living, @Nullable LivingEntity closer, boolean peeking) {
-        var damageType = level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
-                .getHolderOrThrow(ModDamageTypes.PORTAL_SEVERANCE);
-        var source = new PortalSeveranceDamageSource(damageType, closer);
-        ServerPlayer player = peeking && living instanceof ServerPlayer watcher ? watcher : null;
-        // Forge may cancel die() after health has reached zero. Native death records its
-        // location only after reaching the actual player death path, even at the same coordinates.
-        var previousDeath = player == null ? null : player.getLastDeathLocation();
-        if (living.hurt(source, Float.MAX_VALUE) && player != null && player.getLastDeathLocation() != previousDeath
-                && player.getLastDamageSource() == source) {
-            ModAdvancements.grant(player, ModAdvancements.SEASON_9_EPISODE_6);
-        }
-    }
+    // The final visible aperture can be offset by peek protection. Settlement reads both
+    // values before discard, never the collapsed animation's zero-radius center.
+    float lastClosingFace() { return lastClosingFace; }
+    Vec3 lastClosingCenter() { return lastClosingCenter; }
 
     private boolean intersectsPassageCircle(AABB box) {
         return PortalFootprint.intersects(normal(), apertureCenter(0), visualScale(0), box, 0.12);
@@ -647,13 +629,24 @@ public final class PortalEntity extends Entity {
                 && intersectsPassageCircle(entity.getBoundingBox());
     }
 
-    private AABB apertureBounds(Vec3 center, float scale) {
+    AABB apertureBounds(Vec3 center, float scale) {
         double width = PortalFootprint.QUAD_RADIUS * scale;
         return switch (normal().getAxis()) {
             case X -> new AABB(center, center).inflate(.12, width, width);
             case Y -> new AABB(center, center).inflate(width, .12, width);
             case Z -> new AABB(center, center).inflate(width, width, .12);
         };
+    }
+
+    /**
+     * Import an extension's saved guard before this endpoint joins its level. Its target may
+     * load later. Never replace native save data or grant a new guard on a live portal.
+     */
+    public boolean restoreInitialOverlap(UUID selected) {
+        if (!(level() instanceof ServerLevel) || isAddedToWorld() || initialOverlap != null
+                || legacyClosing || pairSealed || pairOpeningOrder == 0) return false;
+        initialOverlap = java.util.Objects.requireNonNull(selected);
+        return true;
     }
 
     public boolean holdsExitLock(Entity entity) {
@@ -891,7 +884,8 @@ public final class PortalEntity extends Entity {
     }
 
     public void setTransmissionEnabled(boolean enabled) {
-        entityData.set(TRANSMISSION_ENABLED, enabled && !pairSealed);
+        // The last write guard also covers direct callers and a refresh after a cancelled hold.
+        entityData.set(TRANSMISSION_ENABLED, enabled && !pairSealed && !RickTechnologyApi.transmissionVetoed(this));
     }
 
     public UUID ownerId() {
@@ -991,6 +985,8 @@ public final class PortalEntity extends Entity {
 
     @Override
     public void remove(RemovalReason reason) {
+        // Extension invalidation needs the original close phase and any still-indexed partner.
+        if (!level().isClientSide && !isRemoved()) PortalLifecycle.post(new PortalEndpoint.Removing(this, reason));
         if (!level().isClientSide && reason.shouldDestroy()) {
             PortalPairService.destroying(this);
             releaseTicket();
@@ -1022,6 +1018,7 @@ public final class PortalEntity extends Entity {
     }
 
     public void releaseTicket() {
+        if (passage != null) return; // PersonalPassage owns the bounded region tickets for both sides.
         if (!(level() instanceof ServerLevel serverLevel)) return;
         if (ticketHeld) {
             for (ChunkPos chunk : ticketChunks()) {
@@ -1102,6 +1099,8 @@ public final class PortalEntity extends Entity {
         specialtyDisplay = tag.getBoolean("SpecialtyDisplay");
         // A saved uncommitted entrance cannot resume the vanished request or its ticket job.
         pairSealed = tag.getBoolean("PairSealed") || hasPairOrder && pairOpeningOrder == 0;
+        initialOverlap = !legacyClosing && !pairSealed && tag.hasUUID("InitialOverlap")
+                ? tag.getUUID("InitialOverlap") : null;
         ticketHeld = tag.getBoolean("TicketHeld");
         ticketValidated = false;
         // Readiness is live. Reloaded endpoints must find their actual counterpart again.
@@ -1112,11 +1111,15 @@ public final class PortalEntity extends Entity {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("PortalFormat", 2);
+        if (initialOverlap != null) tag.putUUID("InitialOverlap", initialOverlap);
+        else tag.remove("InitialOverlap");
         if (emergencyEntrance) tag.putBoolean("EmergencyEntrance", true);
         if (emergencyPair) tag.putBoolean("EmergencyPair", true);
         if (specialtyDisplay) tag.putBoolean("SpecialtyDisplay", true);
-        if (pairSealed || hasClosingPassage()) tag.putBoolean("PairSealed", true);
-        tag.putLong("PairOrder", pairOpeningOrder);
+        // A third party can serialize an entity directly even when vanilla honors
+        // shouldBeSaved(). Such a copy must never restore as an ordinary public portal.
+        if (passage != null || pairSealed || hasClosingPassage()) tag.putBoolean("PairSealed", true);
+        tag.putLong("PairOrder", passage == null ? pairOpeningOrder : 0L);
         // 【迁移】 LEGACY_1_0_1_MIGRATION: if saved mid-animation a second boot must also skip settlement.
         if (legacyClosing) tag.putBoolean("LegacySafeClose", true);
         tag.putInt("OpeningOverride", entityData.get(OPEN_OVERRIDE));

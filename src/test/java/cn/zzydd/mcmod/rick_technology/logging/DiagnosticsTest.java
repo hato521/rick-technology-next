@@ -49,14 +49,14 @@ public final class DiagnosticsTest {
         try (var first = ModFileLog.open(directory, side, true, clock); var second = ModFileLog.open(directory, side, false, clock)) {
             require(!first.file().equals(second.file()), "same-second logs have independent files");
             String payload = "L".repeat(220_000);
-            for (int i=0; i<30; i++) first.logger().debug(payload);
+            for (int i=0; i<46; i++) first.logger().debug(payload);
             first.logger().error("rollover-remaining-tail");
             try (var paths = Files.list(directory)) {
                 require(paths.filter(path -> path.getFileName().toString().contains("-part-")).count()==ModFileLog.ARCHIVES, "three rolling parts");
             }
             require(Files.readString(first.file()).contains("rollover-remaining-tail"), "writer remains live after rollover");
         }
-        System.out.println("PASS base diagnostics " + side + " levels, live debug changes, scoped Forge capture, stack preservation, unique sessions and 3x1MiB rotation");
+        System.out.println("PASS base diagnostics " + side + " levels, live debug changes, scoped Forge capture, stack preservation, unique sessions and 3x2MiB rotation");
     }
 
     private static void require(boolean match, String description) {

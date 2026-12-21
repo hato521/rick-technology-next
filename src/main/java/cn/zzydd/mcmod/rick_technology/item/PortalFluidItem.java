@@ -1,7 +1,8 @@
 package cn.zzydd.mcmod.rick_technology.item;
 
+import cn.zzydd.mcmod.rick_technology.Diagnostics;
+import cn.zzydd.mcmod.rick_technology.RickPortalTechnology;
 import cn.zzydd.mcmod.rick_technology.api.PortalFluidTransferEvent;
-import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
 import cn.zzydd.mcmod.rick_technology.item.gun.*;
 import cn.zzydd.mcmod.rick_technology.registry.ModItems;
 import net.minecraft.nbt.Tag;
@@ -14,8 +15,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import java.util.List;
 
+@Mod.EventBusSubscriber(modid = RickPortalTechnology.MOD_ID)
 public final class PortalFluidItem extends Item {
     private static final String CONTENTS = "rick_technology:bottle_uses";
     private final PortalGunTier tier;
@@ -63,6 +69,21 @@ public final class PortalFluidItem extends Item {
         return bottle.is(Items.GLASS_BOTTLE) || (bottle.getItem() instanceof PortalFluidItem fluid && fluid.tier == tier);
     }
 
+    // ServerPlayerGameMode.useItem restores the original creative stack count after Item.use.
+    // That duplicates the working bottle or undoes the decrement when it was stowed.
+    // Let earlier Forge vetoes stand, then settle only this pair once, before that restoration.
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onCreativeFill(PlayerInteractEvent.RightClickItem event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)
+                || !player.gameMode.isCreative()) return;
+        ItemStack bottles = player.getMainHandItem();
+        ItemStack gun = player.getOffhandItem();
+        if (bottles.getCount() <= 1 || !(bottles.getItem() instanceof PortalFluidItem fluid)
+                || !(gun.getItem() instanceof PortalGunItem item) || item.tier() != fluid.tier) return;
+        event.setCancellationResult(transfer(player, gun, fluid.tier, true).getResult());
+        event.setCanceled(true);
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(player.getItemInHand(hand));
@@ -97,31 +118,51 @@ public final class PortalFluidItem extends Item {
                 : source.is(fluid) ? source.copyWithCount(1) : new ItemStack(fluid);
         if (nextBottle != 0) changed.getOrCreateTag().putInt(CONTENTS, nextBottle);
 
-        // Reserve space for the untouched bottles before writing either account. Keep the
-        // freshly changed bottle in the working hand for the next click.
-        int rest = source.getCount() - 1;
+        // Prefer keeping the working bottle in hand for the next click. Only a failed
+        // reservation can switch to storing the result and leaving the other bottles in hand.
         var inventory = player.getInventory();
-        int space = 0;
-        for (ItemStack slot : inventory.items) {
-            if (slot != source) space += roomFor(source, slot);
+        boolean keepInHand = storeBottles(inventory.items, source, source.getCount() - 1);
+        if (keepInHand) {
+            player.setItemInHand(hand, changed);
+        } else {
+            if (!storeBottles(inventory.items, changed, 1)) return fail(player, "fluid_inventory_full");
+            source.shrink(1);
         }
-        if (space < rest) return fail(player, "fluid_inventory_full");
-        for (int i = 0; i < inventory.items.size() && rest > 0; i++) {
-            ItemStack slot = inventory.items.get(i);
-            if (slot == source) continue;
-            int added = Math.min(rest, roomFor(source, slot));
-            if (added == 0) continue;
-            if (slot.isEmpty()) inventory.items.set(i, source.copyWithCount(added));
-            else slot.grow(added);
-            rest -= added;
-        }
-        player.setItemInHand(hand, changed);
         PortalGunData.setFluid(gun, balance + signed, tier);
         inventory.setChanged();
         MinecraftForge.EVENT_BUS.post(new PortalFluidTransferEvent(serverPlayer, gun, signed, balance + signed));
-        player.displayClientMessage(Component.translatable("message.rick_technology.fluid_transferred", moved, balance + signed, nextBottle), true);
+        String message = "message.rick_technology.fluid_transferred";
+        if (!keepInHand) {
+            message = nextBottle == 0 ? "message.rick_technology.empty_bottle_stored" : "message.rick_technology.fluid_stored";
+            if (Diagnostics.isDetailed())
+                Diagnostics.debug("FLUID_BOTTLE_STORED owner={} hand={} uses={}", player.getUUID(), hand, nextBottle);
+        }
+        player.displayClientMessage(Component.translatable(message, moved, balance + signed, nextBottle), true);
         player.level().playSound(null, player.blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 1, 1);
         return InteractionResultHolder.consume(player.getMainHandItem());
+    }
+
+    // Check the whole batch before writing anything. Never count the source stack as
+    // its own destination. A changed bottle always differs in item or recorded uses.
+    private static boolean storeBottles(List<ItemStack> slots, ItemStack bottles, int count) {
+        if (count == 0) return true;
+        int missing = count;
+        for (ItemStack slot : slots) {
+            if (slot == bottles) continue;
+            missing -= roomFor(bottles, slot);
+            if (missing <= 0) break;
+        }
+        if (missing > 0) return false;
+        for (int i = 0; i < slots.size() && count > 0; i++) {
+            ItemStack slot = slots.get(i);
+            if (slot == bottles) continue;
+            int added = Math.min(count, roomFor(bottles, slot));
+            if (added == 0) continue;
+            if (slot.isEmpty()) slots.set(i, bottles.copyWithCount(added));
+            else slot.grow(added);
+            count -= added;
+        }
+        return true;
     }
 
     private static int roomFor(ItemStack source, ItemStack slot) {

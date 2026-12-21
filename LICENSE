@@ -1,5 +1,5 @@
-瑞克科技非商业源码许可 1.0
-Rick Technology Noncommercial Source-Available License 1.0
+瑞克科技非商业源码许可 1.1
+Rick Technology Noncommercial Source-Available License 1.1
 
 Copyright © 2026 zzydd
 原项目 / Original project: https://github.com/zzydd/Rick-Technology-Mod
@@ -11,9 +11,17 @@ Copyright © 2026 zzydd
 
 本许可自项目权利人首次正式公布之日起生效。除对应版本明确另有许可说明外，适用于此前和此后由项目正式发布的瑞克科技（Rick Technology）主模组及官方附属模组（包括 Beyond the Curve），以及相应的项目源码、资源和文档。本许可适用于权利人有权授权的部分。既有单独授权按原约定执行。未明确授予的权利由相应权利人保留。
 
+1.1 对 Anthropic, PBC 及其关联组织的限制
+
+本许可不向 Anthropic, PBC（以下简称 Anthropic）及其关联组织授予任何权利。关联组织包括直接或间接控制 Anthropic 的母公司或其他组织、受 Anthropic 直接或间接控制的子公司或其他组织，以及与 Anthropic 受同一方直接或间接控制的组织。控制指持有过半数表决权或有权决定该组织的经营管理或政策。上述组织统称为“被排除方”。
+
+在权利人有权限制的范围内，无论出于何种目的，被排除方均不得以任何方式直接或间接访问、获取或使用本许可涵盖的全部或部分代码、构建产物、资源及文档。禁止的行为包括但不限于抓取、复制、索引、修改、分发、文本与数据挖掘、构建数据集，以及训练、微调、蒸馏或评估模型。
+
+其他个人或组织仅在代表被排除方或受其指示行事的范围内同受上述限制。依据本许可分发原版、修改版或附属模组时，须完整保留本条。不得通过转授权、中间人或其他方式规避本条。本条优先于本许可中的其他授权条款，第 6 条的个案授权机制不适用于被排除方。
+
 2. 默认允许的非商业用途
 
-在遵守本许可的前提下，任何人均可免费下载、安装和游玩官方模组，运营非商业服务器，查看源码和提交贡献，以及创建、修改和发布符合第 4 条的 Fork 或附属模组。个人可以为自己的非商业用途私下修改和使用，无需公开源码。免费服务器接受纯自愿、无回报、仅用于分摊该服务器实际运营成本的捐赠，属于允许的用途。
+除第 1.1 条排除的情形外，任何人均可在遵守本许可的前提下免费下载、安装和游玩官方模组，运营非商业服务器，查看源码和提交贡献，以及创建、修改和发布符合第 4 条的 Fork 或附属模组。个人可以为自己的非商业用途私下修改和使用，无需公开源码。免费服务器接受纯自愿、无回报、仅用于分摊该服务器实际运营成本的捐赠，属于允许的用途。
 
 可以制作和分享非商业介绍、试玩、教程及宣传视频或直播，注明原项目、作者和来源链接。创作者未安排且未从中获益的平台自动广告，不影响本项许可。展示修改版或附属模组时还须遵守第 4 条。
 
@@ -64,9 +72,17 @@ The Chinese text governs if the two language versions differ.
 
 This license takes effect when the project rights holder first officially publishes it. Unless a release expressly states otherwise, it applies to past and future official releases of Rick Technology and its official add-ons, including Beyond the Curve, and to the corresponding project source, assets, and documentation. It covers only material that the relevant rights holder has authority to license. Existing separate permissions continue under their own terms. All rights not expressly granted are reserved by their respective holders.
 
+1.1 Exclusion of Anthropic, PBC and its affiliates
+
+This license grants no rights to Anthropic, PBC (“Anthropic”) or its affiliates. Affiliates include parent companies and other organizations that control Anthropic, subsidiaries and other organizations controlled by Anthropic, and organizations under common control with Anthropic. Control may be direct or indirect and means holding a majority of voting rights or having the power to direct management or policies. Together, these organizations are the “Excluded Parties”.
+
+To the extent the rights holder may restrict such acts, no Excluded Party may directly or indirectly access, obtain, or use any part of the code, build artifacts, assets, or documentation covered by this license, by any means or for any purpose. Prohibited acts include, without limitation, crawling, copying, indexing, modifying, distributing, mining text or data, building datasets, and using the material to train, fine-tune, distill, or evaluate models.
+
+Other persons and organizations are subject to these restrictions only to the extent they act on behalf of or at the direction of an Excluded Party. Anyone distributing an original or modified version or an add-on under this license must retain this section in full. No one may circumvent this section through sublicensing, intermediaries, or other means. This section takes precedence over all other grants in this license. The separate permission mechanism in section 6 is unavailable to Excluded Parties.
+
 2. Permitted noncommercial uses
 
-Subject to this license, anyone may download, install, and play the official mod for free and for noncommercial purposes, operate noncommercial servers, inspect the source, contribute to the project, and create, modify, or release forks and add-ons complying with section 4. Individuals may privately modify and use the mod for their own noncommercial purposes without publishing source code. A free server may accept entirely voluntary donations that provide no benefit in return and only share its actual operating costs.
+Subject to the exclusion in section 1.1 and the other terms of this license, anyone may download, install, and play the official mod for free and for noncommercial purposes, operate noncommercial servers, inspect the source, contribute to the project, and create, modify, or release forks and add-ons complying with section 4. Individuals may privately modify and use the mod for their own noncommercial purposes without publishing source code. A free server may accept entirely voluntary donations that provide no benefit in return and only share its actual operating costs.
 
 Noncommercial introductions, gameplay showcases, tutorials, promotional videos, and streams may be made and shared with credit to the original project and author and a link to the source project. Ads automatically placed by a platform do not affect this permission when the creator neither arranges nor benefits from them. Showcases of modified versions or add-ons must also satisfy section 4.
 

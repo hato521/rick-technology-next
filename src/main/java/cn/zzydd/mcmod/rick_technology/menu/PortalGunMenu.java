@@ -5,6 +5,7 @@ import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunTier;
 import cn.zzydd.mcmod.rick_technology.registry.ModMenus;
+import cn.zzydd.mcmod.rick_technology.network.HistoryBookmark;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,6 +15,11 @@ import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
 
 public final class PortalGunMenu extends AbstractContainerMenu {
+    // 新菜单有独立的请求序号。关闭菜单即结束这次历史收藏会话。
+    public final HistoryBookmark bookmarks = new HistoryBookmark();
+    // 会话随菜单一起失效，无需逐刻维护纸条、背包或展示框索引。
+    public final cn.zzydd.mcmod.rick_technology.network.NoteSession notes =
+            new cn.zzydd.mcmod.rick_technology.network.NoteSession();
     private final Inventory inventory;
     private final ItemStack originalGun;
     private final java.util.Map<net.minecraft.resources.ResourceLocation, SplitIntData> values = new java.util.HashMap<>();

@@ -62,6 +62,9 @@ public final class PortalGunItem extends Item {
             return cn.zzydd.mcmod.rick_technology.item.PortalFluidItem.transfer(player, stack, tier, false);
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
             PortalGunMenu.open(serverPlayer, usedHand);
+            if (!player.isShiftKeyDown() && player.getOffhandItem().is(
+                    cn.zzydd.mcmod.rick_technology.registry.ModItems.WAYPOINT_NOTE.get()))
+                cn.zzydd.mcmod.rick_technology.network.NoteSession.read(serverPlayer,null);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }

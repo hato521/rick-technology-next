@@ -4,7 +4,7 @@
   "package": "cn.zzydd.mcmod.rick_technology.mixin",
   "plugin": "cn.zzydd.mcmod.rick_technology.mixin.PeekRenderMixins",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["PortalCooldownEntries", "PortalFluidStackMixin", "PortalMovementPacketMixin", "PortalCollisionMixin", "PeekPoseMixin", "PeekEnvironmentMixin", "PeekLivingEnvironmentMixin", "PeekExplosionMixin", "PeekTargetConditions", "PeekTargetGoalMixin", "PeekChunkUpdatesMixin", "PeekEntityUpdatesMixin", "PeekWorldSoundsMixin"],
+  "mixins": ["PortalCooldownEntries", "PortalFluidStackMixin", "PortalMovementPacketMixin", "PortalCollisionMixin", "PersonalTravelMixin", "PeekPoseMixin", "PeekEnvironmentMixin", "PeekLivingEnvironmentMixin", "PeekExplosionMixin", "PeekTargetConditions", "PeekTargetGoalMixin", "PeekChunkUpdatesMixin", "PeekEntityUpdatesMixin", "PeekWorldSoundsMixin"],
   "client": ["PortalTransitRenderMixin", "PeekPredictMovementMixin", "PeekClientImpulseMixin", "PeekClientWorldAccess", "PeekClientConnectionAccess", "PeekLightAccess", "PeekLevelRendererAccess", "PeekVanillaLevelRendererMixin", "PeekDistantHorizonsMixin", "PeekRenderDistanceMixin", "PeekGameRendererMixin", "PeekLocalBodyMixin", "PeekSoundListenerMixin", "PeekMuteSourceSoundsMixin", "PeekSkinPixelsMixin", "PeekPlayerModelMixin", "PeekPlayerHeadLayerMixin", "PeekPlayerArmorLayerMixin",
     "SnapshotLevelAccess", "SnapshotViewAccess", "SnapshotChunkInfoAccess", "SnapshotLevelMixin", "SnapshotTransparencyMixin", "SnapshotOculusMixin",
     "acoustics.ListenerMixin", "acoustics.LevelCacheMixin", "acoustics.ChannelWorldMixin", "acoustics.ExitSoundMixin", "acoustics.SoundPhysicsMixin"],

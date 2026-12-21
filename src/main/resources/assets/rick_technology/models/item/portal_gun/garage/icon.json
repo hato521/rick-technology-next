@@ -1,0 +1,13 @@
+{
+  "loader": "forge:obj",
+  "model": "rick_technology:models/item/portal_gun/garage/icon.obj",
+  "automatic_culling": false,
+  "shade_quads": true,
+  "flip_v": true,
+  "emissive_ambient": true,
+  "gui_light": "front",
+  "textures": {
+    "finish": "rick_technology:item/portal_gun/garage/finish",
+    "particle": "rick_technology:item/portal_gun/garage/finish"
+  }
+}

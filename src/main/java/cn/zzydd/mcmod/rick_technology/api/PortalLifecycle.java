@@ -1,5 +1,7 @@
 package cn.zzydd.mcmod.rick_technology.api;
 
+import cn.zzydd.mcmod.rick_technology.Diagnostics;
+import cn.zzydd.mcmod.rick_technology.config.PortalClosingDamageMode;
 import cn.zzydd.mcmod.rick_technology.history.PortalHistoryEntry;
 import cn.zzydd.mcmod.rick_technology.item.gun.*;
 import cn.zzydd.mcmod.rick_technology.portal.*;
@@ -56,7 +58,12 @@ public final class PortalLifecycle {
          * own pinned UUID, a replacement route clears it. Never infer this from coordinates. */
         @Nullable public UUID waypoint;
         public PortalGunData.Target target;
-        private boolean rejected;
+        /** The exact winning offer. A router changing the address loses the original provenance. */
+        @Nullable public final Object source;
+        public final boolean panel;
+        private final PortalFire.Route route;
+        private PortalFire.Reason failure;
+        private Finished finished;
         public Requested(ServerPlayer player, ItemStack stack, PortalGunItem gun,
                          PortalGunData.Target target, InteractionHand hand) {
             this(player, stack, gun, target, hand, false);
@@ -68,13 +75,43 @@ public final class PortalLifecycle {
         }
         public Requested(ServerPlayer player, ItemStack stack, PortalGunItem gun, PortalGunData.Target target,
                          InteractionHand hand, boolean emergency, PortalShotSettings settings) {
+            this(player, stack, gun, target, hand, emergency, settings, null, true);
+        }
+        public Requested(ServerPlayer player, ItemStack stack, PortalGunItem gun, PortalGunData.Target target,
+                         InteractionHand hand, boolean emergency, PortalShotSettings settings,
+                         @Nullable PortalFire.Route route, boolean sameOffer) {
             this.settings = settings;
             this.player = player; this.stack = stack; this.gun = gun; this.hand = hand;
             this.selected = this.target = target;
             this.emergency = emergency;
+            this.route = route;
+            this.source = sameOffer && route != null ? route.source : null;
+            this.panel = sameOffer && (route == null ? !emergency : route.panel);
         }
-        public void reject() { rejected = true; }
-        public boolean rejected() { return rejected; }
+        public void reject() { reject(PortalFire.Reason.DENIED); }
+        public void reject(PortalFire.Reason cause) {
+            if (cause == PortalFire.Reason.OPENED) throw new IllegalArgumentException("An opening is not a rejection");
+            if (failure == null) failure = Objects.requireNonNull(cause);
+        }
+        public boolean rejected() { return failure != null; }
+        public boolean current() { return route == null || route.current(); }
+        /** Revalidate may veto or explicitly confirm. An untouched readback also confirms a
+         * temporary offer when the owner's panel still has exactly its original value. */
+        public boolean matchesSelection(@Nullable PortalGunData.Target validated, PortalGunData.Target readback) {
+            if (!current() || validated == null) return false;
+            if (selected.equals(validated)) return true;
+            return validated == readback && route != null && route.unchangedPanel(
+                    cn.zzydd.mcmod.rick_technology.waypoint.PlayerPortalTarget.hasTarget(player) ? readback : null);
+        }
+        public void acceptEmergency() { if (emergency && route != null) route.acceptEmergency(); }
+        public void feedbackHandled() { if (route != null) route.feedbackHandled(); }
+        /** Frozen before calling completion listeners. They can start another shot synchronously. */
+        @Nullable public Finished finished() { return finished; }
+        public void finish(boolean opened) {
+            if (finished != null) return;
+            finished = new Finished(this, opened);
+            post(finished);
+        }
     }
 
     /** Server has accepted this rescue and sealed its old route. Extensions may now retire their
@@ -131,14 +168,38 @@ public final class PortalLifecycle {
     public static final class Ready extends Event {
         public final Requested request;
         public final PortalEntity source, destination;
+        @Nullable private UUID initialOverlap;
+
         public Ready(Requested request, PortalEntity source, PortalEntity destination) {
             this.request = request; this.source = source; this.destination = destination;
         }
+
+        /**
+         * Nominate one entity already at the exit. The first live, overlapping selection wins.
+         * The base consumes this request once, when Ready returns. This neither grants passage
+         * nor counts as travel, and it never changes the traveller's post-teleport exit lock.
+         */
+        public boolean protectInitialOverlap(UUID selected) {
+            if (initialOverlap != null || !(destination.level() instanceof ServerLevel level)
+                    || !level.getServer().isSameThread() || destination.isRemoved()) return false;
+            Entity entity = level.getEntity(Objects.requireNonNull(selected));
+            if (entity == null || !entity.isAlive() || !destination.holdsExitLock(entity)) return false;
+            initialOverlap = selected;
+            return true;
+        }
+
+        @Nullable public UUID initialOverlap() { return initialOverlap; }
     }
     public static final class Finished extends Event {
         public final Requested request;
         public final boolean opened;
-        public Finished(Requested request, boolean opened) { this.request = request; this.opened = opened; }
+        public final PortalFire.Reason reason;
+        public Finished(Requested request, boolean opened) {
+            this.request = request; this.opened = opened;
+            reason = opened ? PortalFire.Reason.OPENED
+                    : !request.current() ? PortalFire.Reason.STALE
+                    : request.failure == null ? PortalFire.Reason.FAILED : request.failure;
+        }
     }
     /** Return a receipt from the one account that actually debits this shot. */
     public record Receipt(int energy, int fluid, Map<ResourceLocation,Integer> additional) {
@@ -157,6 +218,12 @@ public final class PortalLifecycle {
         default ResourceLocation deploymentIcon(Requested request, PortalEntity source) { return null; }
         int availableEnergy(ItemStack gun);
         int availableFluid(ItemStack gun);
+        /** Server-thread final quote after both join events and immediately before debit.
+         * Do not consume here. False removes both endpoints without a charge or history entry. */
+        default boolean canCommit(Requested request) {
+            return availableEnergy(request.stack) >= request.gun.tier().defaultOpenEnergyCost()
+                    && availableFluid(request.stack) > 0;
+        }
         Receipt debit(Requested request);
     }
     public static final class SelectAccount extends Event {
@@ -210,9 +277,44 @@ public final class PortalLifecycle {
         @Nullable public final LivingEntity closer;
         private final List<Runnable> settlementChecks = new ArrayList<>();
         private final List<java.util.function.BooleanSupplier> peekGuards = new ArrayList<>();
+        private BiPredicate<PortalEntity, PortalClosingDamageMode> protection;
+        @Nullable private PortalSeverancePolicy severance;
+        private boolean conflictingPolicies;
+
         public Closing(List<PortalEntity> endpoints, CloseReason reason, boolean fullyFormed, @Nullable LivingEntity closer) {
             this.endpoints = List.copyOf(endpoints); this.reason = reason; this.fullyFormed = fullyFormed; this.closer = closer;
         }
+        /**
+         * A veto can only suppress damage. Evaluate the live equipment at the terminal tick,
+         * separately from reversible peek protection. The second argument is the server setting.
+         */
+        public void protectFromSeverance(BiPredicate<PortalEntity, PortalClosingDamageMode> guard) {
+            Objects.requireNonNull(guard);
+            protection = protection == null ? guard : protection.or(guard);
+        }
+
+        /** Only a fully formed, actively closed pair can replace native damage. No listener wins a conflict. */
+        public void offerSeverance(PortalSeverancePolicy policy) {
+            Objects.requireNonNull(policy);
+            if (reason != CloseReason.OWNER || !fullyFormed || endpoints.size() != 2
+                    || !(closer instanceof ServerPlayer owner)
+                    || !owner.getUUID().equals(endpoints.get(0).ownerId())
+                    || !owner.getUUID().equals(endpoints.get(1).ownerId())) return;
+            if (severance == null) {
+                severance = policy;
+            } else if (!conflictingPolicies) {
+                conflictingPolicies = true;
+                Diagnostics.warn("PORTAL_SEVERANCE_CONFLICT pair={} first={} second={}",
+                        endpoints.get(0).pairId(), severance.getClass().getName(), policy.getClass().getName());
+            }
+        }
+
+        public boolean protectsFromSeverance(PortalEntity endpoint, PortalClosingDamageMode configured) {
+            return conflictingPolicies || protection != null && protection.test(endpoint, configured);
+        }
+
+        @Nullable public PortalSeverancePolicy severancePolicy() { return severance; }
+
         /** Final authority checks run for all pairs settling that tick before any damage callback. */
         public void onSettlement(Runnable check) { settlementChecks.add(Objects.requireNonNull(check)); }
         public void prepareSettlement() { settlementChecks.forEach(Runnable::run); }

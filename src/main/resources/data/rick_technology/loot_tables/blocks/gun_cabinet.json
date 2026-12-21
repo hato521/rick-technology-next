@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"rick_technology:gun_cabinet"}],"conditions":[{"condition":"minecraft:block_state_property","block":"rick_technology:gun_cabinet","properties":{"half":"lower"}},{"condition":"minecraft:survives_explosion"}]}]}

@@ -44,6 +44,20 @@ public final class PortalHistoryStore {
         return result;
     }
 
+    /** 只解码命中的本人历史。与列表相同，缺少任一端的旧记录不能作为来源。 */
+    public static PortalHistoryEntry.Endpoint endpoint(ServerPlayer player, UUID id, boolean destination) {
+        var list = player.getPersistentData().getCompound(ROOT_KEY).getList(ENTRIES_KEY, Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            var tag = list.getCompound(i);
+            if (!tag.hasUUID("id") || !id.equals(tag.getUUID("id"))) continue;
+            var from = endpoint(tag.getCompound("source"));
+            var to = endpoint(tag.getCompound("destination"));
+            if (from == null || to == null) return null;
+            return destination ? to : from;
+        }
+        return null;
+    }
+
     public static void record(ServerPlayer player, PortalHistoryEntry entry) {
         List<PortalHistoryEntry> entries = get(player);
         entries.removeIf(existing -> existing.id().equals(entry.id()));

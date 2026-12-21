@@ -10,11 +10,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.List;
 
-/**
- * Server-authoritative configuration. All gameplay numbers live here so server
- * admins can tune them without touching code. Defaults match the values that
- * were previously hard-coded (see docs/CONFIG_SYSTEM_DESIGN.md).
- */
+/** Reads the connection snapshot when present, otherwise the local Forge configuration. */
 public final class ServerConfig {
     private static final GameplaySettings LOCAL = new GameplaySettings();
     private static volatile GameplaySettings current = LOCAL;
@@ -51,9 +47,9 @@ public final class ServerConfig {
     public static PortalPairLimits portalPairLimits() {
         GameplaySettings settings = current;
         return new PortalPairLimits(
-                normalizePortalPairLimit(settings.BLUE_OPEN_PORTAL_PAIRS.get().doubleValue()),
-                normalizePortalPairLimit(settings.GREEN_OPEN_PORTAL_PAIRS.get().doubleValue()),
-                normalizePortalPairLimit(settings.GOLD_OPEN_PORTAL_PAIRS.get().doubleValue()));
+                normalizePortalPairLimit(settings.blue.openPairs.get().doubleValue()),
+                normalizePortalPairLimit(settings.green.openPairs.get().doubleValue()),
+                normalizePortalPairLimit(settings.gold.openPairs.get().doubleValue()));
     }
 
     public static int parsePortalPairLimit(String raw) {
@@ -130,46 +126,34 @@ public final class ServerConfig {
     }
 
     // [portalGun.blue/green/gold]
-    public static int gunInternalFE(PortalGunTier tier) {
+    private static GameplaySettings.Gun gun(PortalGunTier tier) {
         return switch (tier) {
-            case PROTOTYPE -> current.BLUE_INTERNAL_FE.get();
-            case RICK -> current.GREEN_INTERNAL_FE.get();
-            case EVIL_MORTY -> current.GOLD_INTERNAL_FE.get();
+            case PROTOTYPE -> current.blue;
+            case RICK -> current.green;
+            case EVIL_MORTY -> current.gold;
         };
+    }
+
+    public static int gunInternalFE(PortalGunTier tier) {
+        return gun(tier).energy.get().intValue();
     }
 
     public static int fluidTransferUses() { return current.FLUID_TRANSFER_USES.get(); }
 
     public static int gunInternalPortalFluid(PortalGunTier tier) {
-        return switch (tier) {
-            case PROTOTYPE -> current.BLUE_INTERNAL_PORTAL_FLUID.get();
-            case RICK -> current.GREEN_INTERNAL_PORTAL_FLUID.get();
-            case EVIL_MORTY -> current.GOLD_INTERNAL_PORTAL_FLUID.get();
-        };
+        return gun(tier).fluid.get();
     }
 
     public static int gunPerPortalFE(PortalGunTier tier) {
-        return switch (tier) {
-            case PROTOTYPE -> current.BLUE_PER_PORTAL_FE.get();
-            case RICK -> current.GREEN_PER_PORTAL_FE.get();
-            case EVIL_MORTY -> current.GOLD_PER_PORTAL_FE.get();
-        };
+        return gun(tier).perPortalFE.get().intValue();
     }
 
     public static int gunMaxPortalDistance(PortalGunTier tier) {
-        return switch (tier) {
-            case PROTOTYPE -> current.BLUE_MAX_PORTAL_DISTANCE.get();
-            case RICK -> current.GREEN_MAX_PORTAL_DISTANCE.get();
-            case EVIL_MORTY -> current.GOLD_MAX_PORTAL_DISTANCE.get();
-        };
+        return gun(tier).maxDistance.get();
     }
 
     public static int gunMaxRandomPortalDistance(PortalGunTier tier) {
-        return switch (tier) {
-            case PROTOTYPE -> current.BLUE_MAX_RANDOM_PORTAL_DISTANCE.get();
-            case RICK -> current.GREEN_MAX_RANDOM_PORTAL_DISTANCE.get();
-            case EVIL_MORTY -> current.GOLD_MAX_RANDOM_PORTAL_DISTANCE.get();
-        };
+        return gun(tier).randomDistance.get();
     }
 
     public static int randomTargetRange(PortalGunTier tier) {
@@ -209,33 +193,29 @@ public final class ServerConfig {
     }
 
     // [emitter.Sub-Aether / Super-Aether]
+    private static GameplaySettings.Emitter emitter(EmitterTier tier) {
+        return tier == EmitterTier.SUPER_AETHER ? current.superAether : current.subAether;
+    }
+
     public static int emitterCapacity(EmitterTier tier) {
-        return tier == EmitterTier.SUPER_AETHER
-                ? current.SUPER_AETHER_EMITTER_INTERNAL_FE.get()
-                : current.SUB_AETHER_EMITTER_INTERNAL_FE.get();
+        return emitter(tier).energy.get().intValue();
     }
 
     public static int maxEmitterRadius(EmitterTier tier) {
-        return tier == EmitterTier.SUPER_AETHER
-                ? current.SUPER_AETHER_EMITTER_MAX_RADIUS.get()
-                : current.SUB_AETHER_EMITTER_MAX_RADIUS.get();
+        return emitter(tier).maxRadius.get();
     }
 
     public static int emitterStandardPerTickFE(EmitterTier tier) {
-        return tier == EmitterTier.SUPER_AETHER
-                ? current.SUPER_AETHER_EMITTER_STANDARD_FE.get()
-                : current.SUB_AETHER_EMITTER_STANDARD_FE.get();
+        return emitter(tier).standardFE.get().intValue();
     }
 
     public static EmitterCalculationMode emitterCalculationMode(EmitterTier tier) {
-        return tier == EmitterTier.SUPER_AETHER
-                ? current.SUPER_AETHER_EMITTER_MODE.get()
-                : current.SUB_AETHER_EMITTER_MODE.get();
+        return emitter(tier).mode.get();
     }
 
     // [generator.aether_crystal]
     public static int generatorCapacity() {
-        return current.GENERATOR_INTERNAL_FE.get();
+        return current.GENERATOR_INTERNAL_FE.get().intValue();
     }
 
     public static int generatorAetherCrystalMinutes() {
@@ -251,11 +231,11 @@ public final class ServerConfig {
     }
 
     public static int generatorGenerateRate() {
-        return current.GENERATOR_GENERATE_RATE.get();
+        return current.GENERATOR_GENERATE_RATE.get().intValue();
     }
 
     public static int generatorOutputRate() {
-        return current.GENERATOR_OUTPUT_RATE.get();
+        return current.GENERATOR_OUTPUT_RATE.get().intValue();
     }
 
     private ServerConfig() {

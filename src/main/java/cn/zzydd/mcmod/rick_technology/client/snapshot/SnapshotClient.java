@@ -156,14 +156,29 @@ public final class SnapshotClient {
         }catch(RejectedExecutionException busy){slots.remove(key);}
     }
     private static NativeImage decode(byte[] jpeg){
+        return decode(jpeg,false);
+    }
+    /** 复用有界解码器，纸条不请求坐标照片，也不注册进可被刷新替换的收藏缓存。 */
+    public static void notePhoto(byte[] jpeg,java.util.function.Consumer<NativeImage> accept) {
         try {
-            var rgb=SnapshotImage.decode(jpeg);
+            decoder.execute(() -> {
+                var image = decode(jpeg,true);
+                if (image != null) Minecraft.getInstance().execute(() -> accept.accept(image));
+            });
+        } catch (RejectedExecutionException busy) {
+            Diagnostics.debug("NOTE_DECODE_BUSY");
+        }
+    }
+    private static NativeImage decode(byte[] jpeg,boolean small){
+        try {
+            var rgb=small ? SnapshotImage.decodeNote(jpeg) : SnapshotImage.decode(jpeg);
             if(rgb==null)return null;
-            var rgba=new NativeImage(512,288,false);
-            int[] pixels=rgb.getRGB(0,0,512,288,null,0,512);
+            int w=rgb.getWidth(),h=rgb.getHeight();
+            var rgba=new NativeImage(w,h,false);
+            int[] pixels=rgb.getRGB(0,0,w,h,null,0,w);
             for(int i=0;i<pixels.length;i++){
                 int c=pixels[i];
-                rgba.setPixelRGBA(i%512,i/512,0xff000000|((c&255)<<16)|(c&0xff00)|((c>>16)&255));
+                rgba.setPixelRGBA(i%w,i/w,0xff000000|((c&255)<<16)|(c&0xff00)|((c>>16)&255));
             }
             return rgba;
         }catch(IOException|RuntimeException bad){Diagnostics.debug("SNAPSHOT_DECODE rejected size={}",jpeg.length);return null;}

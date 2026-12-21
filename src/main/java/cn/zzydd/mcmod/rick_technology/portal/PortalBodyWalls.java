@@ -17,12 +17,20 @@ final class PortalBodyWalls {
     }
     private final Map<UUID, Contact> nearby = new HashMap<>();
 
+    // Preserve the four-block margin on the portal bounds. Avoid a temporary AABB per nearby
+    // endpoint on JVMs that do not inline the whole movement and initial-overlap path.
+    private static boolean nearBodyWall(AABB portal, AABB mover) {
+        return mover.intersects(portal.minX - 4, portal.minY - 4, portal.minZ - 4,
+                portal.maxX + 4, portal.maxY + 4, portal.maxZ + 4);
+    }
+
     void inspect(PortalEntity portal, Entity mover) {
         if (!controlled(mover) || !portal.transmissionEnabled()) return;
+        AABB box = mover.getBoundingBox();
+        if (!nearBodyWall(portal.getBoundingBox(), box)) return;
         long now = portal.level().getGameTime();
         Contact c = nearby.computeIfAbsent(mover.getUUID(), ignored -> new Contact());
         c.seen = now;
-        AABB box = mover.getBoundingBox();
         if (c.policy) {
             // A rejected third-party Traversing event is a real attempt. Do not replay it while
             // the player is pushing against the wall. A deliberate step back allows a fresh attempt.

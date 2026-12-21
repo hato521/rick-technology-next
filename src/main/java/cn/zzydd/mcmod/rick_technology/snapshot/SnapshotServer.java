@@ -201,6 +201,33 @@ public final class SnapshotServer {
         return true;
     }
 
+    private static boolean hasPhoto(ServerPlayer p, UUID history, boolean destination) {
+        var row = book(p).history.get(history);
+        return row != null && (row.flags & EVICTED) == 0
+                && (destination ? row.destination > 0 || row.writing : row.source > 0);
+    }
+    public static boolean canInherit(ServerPlayer p, UUID history, boolean destination) {
+        return !hasPhoto(p,history,destination) || of(p.server).files.hasCapacity();
+    }
+    /** 只在 HistoryBookmark 已核对本人历史、地址、方向并取得实际创建的 UUID 后调用。
+     * 复制图片本身，不复制历史的抵达、探头标记，也不把收藏计入历史预算。 */
+    public static void inherit(ServerPlayer p, UUID history, boolean destination, UUID point) {
+        if (!hasPhoto(p,history,destination)) return;
+        var files = of(p.server).files;
+        UUID owner = p.getUUID();
+        var index = book(p);
+        // 扩展会同步收到收藏变更，若它在回调里已移除或改址，原修订的文件不能复活。
+        if (!point.equals(index.revision(point)) || !exists(p,point)) return;
+        int kind = destination ? DESTINATION : SOURCE;
+        boolean queued = files.copy(files.file(owner,history,kind), files.file(owner,point,POINT), ok -> {
+            if (ok && online(p) && point.equals(index.revision(point)) && exists(p,point))
+                invalidate(p,point,POINT);
+            Diagnostics.debug("SNAPSHOT_INHERIT owner={} pair={} kind={} point={} copied={}",
+                    owner,history,kind,point,ok);
+        });
+        if (!queued) Diagnostics.warn("SNAPSHOT_INHERIT_BUSY owner={} point={}",owner,point);
+    }
+
     public static void local(ServerPlayer player,UUID point,UUID token) {
         if(token==null)return;
         if(of(player.server).issue(player,token,point,book(player).revision(point),null,POINT))
@@ -263,13 +290,36 @@ public final class SnapshotServer {
         return p.connection!=null && p.server.getPlayerList().getPlayer(p.getUUID())==p;
     }
 
+    /** 仅由本人编辑页请求一次，沿用照片队列和每位玩家的读取限额。回调在服务端线程复核菜单及原点。 */
+    public static boolean noteThumbnail(ServerPlayer p,UUID point,java.util.function.BiConsumer<UUID,byte[]> reply) {
+        var service = of(p.server);
+        var session = service.session(p);
+        if (!online(p) || !allowRead(p,session) || !exists(p,point)) return false;
+        var revision = book(p).revision(point);
+        session.activeReads++;
+        if (service.files.thumbnail(service.files.file(p.getUUID(),revision,POINT),bytes -> {
+            session.activeReads--;
+            if (online(p)) reply.accept(revision,bytes);
+        })) return true;
+        session.activeReads--;
+        return false;
+    }
+
+    public static boolean sameRevision(ServerPlayer p,UUID point,UUID revision) {
+        return book(p).revision(point).equals(revision);
+    }
+
+    private static boolean allowRead(ServerPlayer p,Session session) {
+        int now=p.server.getTickCount();
+        if(now-session.readTick>=20){session.readTick=now;session.reads=0;}
+        return ++session.reads<=24 && session.activeReads<6;
+    }
+
     public static void query(ServerPlayer p,Query q){
         if(p==null || q.kind()<POINT || q.kind()>DESTINATION || !online(p))return;
         var service=of(p.server);
         var session=service.session(p);
-        int now=p.server.getTickCount();
-        if(now-session.readTick>=20){session.readTick=now;session.reads=0;}
-        if(++session.reads>24 || session.activeReads>=6)return;
+        if(!allowRead(p,session))return;
         var index=book(p);
         service.trim(p,index);
         boolean point=q.kind()==POINT;

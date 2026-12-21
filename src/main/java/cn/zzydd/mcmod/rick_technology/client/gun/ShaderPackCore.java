@@ -1,5 +1,7 @@
 package cn.zzydd.mcmod.rick_technology.client.gun;
 
+import cn.zzydd.mcmod.rick_technology.client.api.GunModelDefinition.Core;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -22,6 +24,8 @@ final class ShaderPackCore {
     private static final float[] HEIGHT={1.97f,.155f,1.34f,.23f,1.88f,.32f,1.74f,.165f,1.15f};
     private static final RenderType METAL=RenderType.entityCutoutNoCull(WHITE);
     private static final RenderType SHELL=RenderType.entityTranslucentCull(WHITE);
+    private static final RenderType DISPLAY_GLASS=RenderType.entityTranslucentCull(texture("display_glass"));
+    private static final RenderType TANK_WALL=RenderType.entityTranslucentCull(texture("garage/fluid"));
     private static final RenderType[] FOLDS={RenderType.entityCutoutNoCull(GREEN),RenderType.entityCutoutNoCull(GOLD)};
     private static ResourceLocation texture(String name){return new ResourceLocation("rick_technology","textures/item/portal_gun/"+name+".png");}
 
@@ -31,7 +35,8 @@ final class ShaderPackCore {
         generate.accept((x,y,z,color,nx,ny,nz)->out.add(new Surface((float)x,(float)y,(float)z,color,(float)nx,(float)ny,(float)nz)));
         return out.toArray(Surface[]::new);
     }
-    private final Surface[] socket,glass;
+    private final Surface[] socket,glass,tank;
+    private boolean cylinder;
     private final Vector3f[] sphere,deformed,points,rays,normals;
     private final int around,rows,steps,sides;
     private final int[] quads;
@@ -44,6 +49,7 @@ final class ShaderPackCore {
     ShaderPackCore(boolean compact){
         socket=surface(s->CoreGeometry.socket(s,compact));
         glass=surface(s->CoreGeometry.glass(s,compact));
+        tank=surface(s->CoreGeometry.cylinder(s,compact,compact?2:5));
         around=compact?12:24;rows=compact?8:14;steps=compact?9:20;sides=compact?4:6;
         sphere=vectors((around+1)*(rows+1));deformed=vectors(sphere.length);
         quads=new int[around*rows*4];int out=0;
@@ -59,15 +65,18 @@ final class ShaderPackCore {
     private static Vector3f[] vectors(int count){
         var values=new Vector3f[count];for(int i=0;i<count;i++)values[i]=new Vector3f();return values;
     }
-    void draw(PoseStack poses,MultiBufferSource buffers,CoreMotion motion,boolean gold,int light,int overlay){
+    void draw(PoseStack poses,MultiBufferSource buffers,CoreMotion motion,boolean gold,int light,int overlay,Core core){
+        cylinder=core==Core.CYLINDER;
         var pose=poses.last();
         time=motion.waveTime();wave=TAU*motion.foldCycle();
         center.set(.008f*sine(37*time)+.005f*sine(31*time+1.1f),.89f+.010f*sine(35*time+1.4f),.010f*sine(43*time+.8f));
         inverse.set(RenderSystem.getModelViewMatrix()).mul(pose.pose()).invert().transformPosition(eye.zero());
-        var metal=buffers.getBuffer(METAL);
-        for(var v:socket){
-            int r=v.color>>16&255,g=v.color>>8&255,b=v.color&255;
-            vertex(metal,pose,v.x,v.y,v.z,gold?min(255,(int)(r*1.28)):r,g,gold?(int)(b*.68):b,255,.5f,.5f,light,overlay,v.nx,v.ny,v.nz);
+        if(core==Core.STANDARD){
+            var metal=buffers.getBuffer(METAL);
+            for(var v:socket){
+                int r=v.color>>16&255,g=v.color>>8&255,b=v.color&255;
+                vertex(metal,pose,v.x,v.y,v.z,gold?min(255,(int)(r*1.28)):r,g,gold?(int)(b*.68):b,255,.5f,.5f,light,overlay,v.nx,v.ny,v.nz);
+            }
         }
         int brightness=(int)round(255*sqrt(motion.intensity()));
         nucleus(buffers.getBuffer(FOLDS[gold?1:0]),pose,brightness,motion.foldCycle(),overlay);
@@ -77,14 +86,36 @@ final class ShaderPackCore {
             strand(wire,pose,motion,lane,false,brightness,gold,overlay);
             if(lane==0||lane==4||lane==7)strand(wire,pose,motion,lane,true,brightness,gold,overlay);
         }
-        var outer=buffers.getBuffer(SHELL);
+        if(core==Core.ENERGY_ONLY)return;
+        if(cylinder){
+            tankWall(buffers.getBuffer(TANK_WALL),pose,brightness,gold,overlay);
+            return;
+        }
+        boolean inBlock=buffers instanceof GunItemRenderer.BlockDisplay;
+        var outer=buffers.getBuffer(inBlock?DISPLAY_GLASS:SHELL);
         for(var v:glass){
             direction.set(eye).sub(v.x,v.y,v.z).normalize();
             float face=abs(direction.dot(v.nx,v.ny,v.nz));
             float edge=1-min(1,face);edge*=edge;
             float glint=smooth(.89f,.995f,-.61f*v.nx+.24f*v.ny+.75f*v.nz);
             int alpha=round(21+93*edge+40*glint);
-            vertex(outer,pose,v.x,v.y,v.z,gold?206:130,gold?180:209,gold?94:160,alpha,.5f,.5f,light,overlay,v.nx,v.ny,v.nz);
+            // Mellow 的方块实体通道把顶点 alpha 乘入颜色。只对柜内陈列把透明度移到纹理的横坐标。
+            vertex(outer,pose,v.x,v.y,v.z,gold?206:130,gold?180:209,gold?94:160,
+                    inBlock?255:alpha,inBlock?(alpha+.5f)/256f:.5f,.5f,light,overlay,v.nx,v.ny,v.nz);
+        }
+    }
+    // Mellow 的 entity 通道会把逐顶点透明度显示成三角斑。流纹、透明度用周期纹理插值，
+    // 接缝两端差一个完整周期，不沿着反方向跨过整张贴图。相位仍取这把枪的普通液时钟。
+    private void tankWall(VertexConsumer out,PoseStack.Pose pose,int brightness,boolean gold,int overlay){
+        int columns=around==12?16:48;
+        for(int i=0;i<tank.length;i++){
+            var v=tank[i];
+            float u=((i/4)%columns+(i%4>=2?1:0))/(float)columns;
+            float t=v.y/1.9f;
+            float x=u+time/(4*TAU)+.045f*sine(5*t+time*2);
+            float y=t+.075f*sine(u*TAU*2-time*2)+.045f*sine(time);
+            vertex(out,pose,v.x,v.y,v.z,brightness,gold?round(.76f*brightness):brightness,
+                    gold?round(.45f*brightness):brightness,255,x,y,LightTexture.FULL_BRIGHT,overlay,v.nx,v.ny,v.nz);
         }
     }
     private void nucleus(VertexConsumer v,PoseStack.Pose pose,int brightness,float cycle,int overlay){
@@ -106,14 +137,14 @@ final class ShaderPackCore {
     private static float pick(float seed){double x=sin((float)(seed*1.7219f))*15117.371;return (float)(x-floor(x));}
     private static float mix(float a,float b,float f){return a+(b-a)*f;}
     private static float smooth(float lo,float hi,float x){float f=max(0,min(1,(x-lo)/(hi-lo)));return f*f*(3-2*f);}
-    private static float wall(float y){float h=max(0,y-1.38f);return (float)sqrt(max(.014f,.68f*.68f-h*h));}
+    private float wall(float y){if(cylinder)return .68f;float h=max(0,y-1.38f);return (float)sqrt(max(.014f,.68f*.68f-h*h));}
     private void parent(Vector3f out,float s,int lane,float seed){
         float envelope=sine((float)PI*s), hand=(lane&1)==0?-1:1;
         float bend=mix(.17f,.37f,pick(seed+18));
         float phi=lane*2.4f+.45f+(pick(seed)-.5f)*1.18f+hand*(.26f*s+.48f*smooth(.55f,1,s))
             +envelope*(bend*sine(mix(7,12,pick(seed+8))*s+wave+.25f*seed)+.12f*sine(16*s-3.5f*time+.7f*seed))+.10f*sine(2*time+seed)*s;
         float y=mix(center.y,HEIGHT[lane]+.11f*(pick(seed+11)-.5f),s)+envelope*(.084f*sine(8*s+2.5f*time+seed)+.034f*sine(18*s-3*time+seed));
-        y=max(.117f,min(1.999f,y));float limit=wall(y)-.03f;
+        y=max(.117f,min(cylinder?1.84f:1.999f,y));float limit=wall(y)-.03f;
         float r=min(limit,mix(.13f,limit,smooth(0,.72f,s))+envelope*(.05f*sine(8*s-3.5f*time+seed)-.023f*sine(16*s+2*time+seed)));
         out.set(r*(float)cos(phi),y,r*sine(phi));
     }
@@ -131,7 +162,7 @@ final class ShaderPackCore {
             parent(p,fork?mix(forkStart,.96f,s):s,lane,seed);
             if(fork){
                 float f=smooth(.05f,1,s),first=(float)atan2(p.z,p.x),angle=(float)atan2(end.z,end.x)-first;
-                p.y=max(.117f,min(1.999f,mix(p.y,end.y,f)+.065f*sine((float)PI*s)*sine(8*s+2*time+seed)));
+                p.y=max(.117f,min(cylinder?1.84f:1.999f,mix(p.y,end.y,f)+.065f*sine((float)PI*s)*sine(8*s+2*time+seed)));
                 float r=min(wall(p.y)-.027f,mix((float)hypot(p.x,p.z),(float)hypot(end.x,end.z),f));
                 float phi=first+f*(float)atan2(sin(angle),cos(angle));p.x=r*(float)cos(phi);p.z=r*sine(phi);
             }

@@ -24,12 +24,16 @@ final class GunScreenState {
     private static final class View {
         final GunScreenPacket packet;
         final GunReadout fixed;
+        final ResourceLocation timer;
+        final UUID timerGun;
         int missing;
         View(GunScreenPacket packet) {
             this.packet=packet;
             Page p=packet.page();
+            timer=p.art()==Art.OWNER_TIMER?new ResourceLocation(p.first()):null;
+            timerGun=timer==null?null:UUID.fromString(p.second());
             fixed=switch(p.art()) {
-                case CLEAR, COUNTDOWN, AIMED_COUNTDOWN -> null;
+                case CLEAR, COUNTDOWN, AIMED_COUNTDOWN, OWNER_TIMER -> null;
                 case TEXT -> GunReadout.value(p.first(),p.second()).withPriority(p.status()?ScreenPriority.MEDIUM:ScreenPriority.LOW);
                 case ICON, DEPLOYED -> GunReadout.icon(new ResourceLocation(p.first()),ScreenPriority.MEDIUM);
                 case LOW_ICON -> GunReadout.icon(new ResourceLocation(p.first()),ScreenPriority.LOW);
@@ -38,7 +42,17 @@ final class GunScreenState {
                 default -> GunReadout.glyph(GunGlyph.valueOf(p.art().name()));
             };
         }
-        GunReadout read(Minecraft mc) {
+        GunReadout read(Minecraft mc,ItemStack stack) {
+            if (timer!=null) {
+                // The equipment stream and page packets arrive independently. Do not flash an
+                // old gun's timer on a replacement, a tracked player, or an inventory preview.
+                if (mc.player==null || mc.level==null || !packet.owner().equals(mc.player.getUUID())
+                        || mc.player.getItemInHand(packet.hand())!=stack
+                        || packet.hand()==InteractionHand.MAIN_HAND && packet.slot()!=mc.player.getInventory().selected)
+                    return null;
+                long left=packet.page().clock()-mc.level.getGameTime();
+                return left<=0?null:RickTechnologyClientApi.ownerTimer(stack,timer,timerGun,(int)Math.min(left,Integer.MAX_VALUE));
+            }
             var art=packet.page().art();
             if (art==Art.AIMED_COUNTDOWN) return GunPortalCountdown.read(mc,packet.page().clock(),true);
             return art==Art.COUNTDOWN?GunPortalCountdown.read(mc,packet.page().clock()):fixed;
@@ -100,7 +114,7 @@ final class GunScreenState {
             if (aimed!=null) return aimed;
         }
         if (view!=null) {
-            var page=view.read(mc);
+            var page=view.read(mc,stack);
             var art=view.packet.page().art();
             if (page!=null && (art==Art.COUNTDOWN || art==Art.AIMED_COUNTDOWN || art==Art.LOADING || art==Art.PASS || art==Art.WALL || art==Art.DEPLOYED)) return page;
             var extra=RickTechnologyClientApi.appearanceReadout(stack,hand,view.packet.equipChoice(),true);
