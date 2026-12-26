@@ -342,11 +342,7 @@ public final class ModNetworking {
         SubAetherInterference.Strength interference = strongestInterference(player, target);
         if (interference.blocks(gun.tier().bypassesInterference())) {
             GunScreenPacket.reject(player,stack,PortalLifecycle.ScreenBlock.JAMMED);
-            Component message = interference == SubAetherInterference.Strength.SUPER_AETHER
-                    ? Component.translatable("message.rick_technology.super_interference_blocked",
-                            "§kINTERFERENCE§r")
-                    : Component.translatable("message.rick_technology.interference_blocked");
-            player.displayClientMessage(message, true);
+            HeldGunDisplays.interferenceNotice(player);
             early(intent, Reason.INTERFERENCE);
             return;
         }

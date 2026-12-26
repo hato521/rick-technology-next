@@ -6,3 +6,4 @@
 *.bin binary
 # Preserve the original asset bytes and line endings on Windows and Unix.
 src/main/resources/** -text
+LICENSE text eol=lf

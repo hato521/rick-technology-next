@@ -30,11 +30,13 @@ public final class HeldGunDisplays {
         final Hand[] hands={new Hand(),new Hand()};
         Shot shot;
         UUID aimedPair;
+        int interferenceNoticeTick = -1;
     }
     private record Shot(UUID pair, ItemStack gun, Page page, long until) {}
     private static final class Hand {
         final DisplayRotation rotation=new DisplayRotation();
         ItemStack gun=ItemStack.EMPTY;
+        UUID deployed;
         int slot=-1, equipChoice;
         ScreenBlock block=ScreenBlock.READY, reply=ScreenBlock.READY;
         long replyUntil;
@@ -43,7 +45,7 @@ public final class HeldGunDisplays {
         Object world;
         void bind(ItemStack stack,int index,long now) {
             if (gun==stack && slot==index) return;
-            gun=stack; slot=index; readings=null; replyUntil=0; sent=null; observer=null;
+            gun=stack; slot=index; readings=null; replyUntil=0; sent=null; observer=null; deployed=null;
             if (!stack.isEmpty()) equipChoice=(equipChoice+1)%16;
             rotation.equip(now);
         }
@@ -107,7 +109,14 @@ public final class HeldGunDisplays {
         long now=time(request.player);
         Page page=icon==null ? Page.timed(source.transmissionEnabled()?Art.PASS:Art.WALL,now)
                 : new Page(Art.DEPLOYED,icon.toString(),"",now);
-        if (green(request.stack)) owner.shot=new Shot(request.id,request.stack,page,now+(icon==null?22:10));
+        if (green(request.stack)) {
+            owner.shot=new Shot(request.id,request.stack,page,now+(icon==null?22:10));
+            var hand=held(request.player,request.stack);
+            if (hand!=null) {
+                hand.deployed=request.id;
+                if(hand.reply==ScreenBlock.JAMMED) hand.replyUntil=0;
+            }
+        }
         Diagnostics.debug("GUN_SCREEN_DEPLOY pair={} result={}",request.id,page.art());
     }
     static void aimed(ServerPlayer player,UUID pair) {
@@ -117,11 +126,33 @@ public final class HeldGunDisplays {
         OWNERS.computeIfAbsent(player,k->new Owner()).aimedPair=pair;
     }
     public static void closed(ServerPlayer p,UUID pair) {
+        closed(p,pair,false);
+    }
+    // A powered emitter can interrupt a previously accepted pair. Never replay the fire result
+    // or change its receipt. Only a matching original hand may replace its success display.
+    public static void closed(ServerPlayer p,UUID pair,boolean interference) {
         if (p==null) return;
-        var owner=OWNERS.get(p);
+        var owner=interference?OWNERS.computeIfAbsent(p,k->new Owner()):OWNERS.get(p);
         if (owner==null) return;
+        if (interference && owner.interferenceNoticeTick!=p.server.getTickCount()) {
+            owner.interferenceNoticeTick=p.server.getTickCount();
+            interferenceNotice(p);
+        }
         if (pair.equals(owner.aimedPair)) owner.aimedPair=null;
-        if (owner.shot!=null && owner.shot.pair().equals(pair)) owner.shot=null;
+        ItemStack affected=ItemStack.EMPTY;
+        if (owner.shot!=null && owner.shot.pair().equals(pair)) {
+            affected=owner.shot.gun();
+            owner.shot=null;
+        }
+        for (var hand:owner.hands) if (pair.equals(hand.deployed)) {
+            hand.deployed=null;
+            affected=hand.gun;
+        }
+        if (interference && !affected.isEmpty()) reject(p,affected,ScreenBlock.JAMMED);
+    }
+    static void interferenceNotice(ServerPlayer player) {
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                "message.rick_technology.interference_blocked"),true);
     }
     @SubscribeEvent public static void track(PlayerEvent.StartTracking event) {
         if (!(event.getEntity() instanceof ServerPlayer watcher) || !(event.getTarget() instanceof ServerPlayer target)) return;
@@ -186,7 +217,9 @@ public final class HeldGunDisplays {
     private static Page override(ServerPlayer p,Hand hand,Shot shot,int remaining,long now) {
         var status=hand.readings;
         Page override=null;
-        if (shot!=null && shot.gun()==hand.gun && now<shot.until()) override=shot.page();
+        if (now<hand.replyUntil && hand.reply==ScreenBlock.JAMMED)
+            override=Page.glyph(status.overheated?Art.OVERHEATED:Art.JAMMED);
+        else if (shot!=null && shot.gun()==hand.gun && now<shot.until()) override=shot.page();
         else if (remaining>0 && remaining<=100) override=Page.timed(Art.COUNTDOWN,now+remaining);
         else if (status.overheated) override=Page.glyph(Art.OVERHEATED);
         else {

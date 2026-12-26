@@ -167,7 +167,8 @@ final class PortalPairClosures {
         seal(pairId);
         for (PortalEntity endpoint : animation.event.endpoints) endpoint.commitClosing(animation.event.reason);
         PortalEntity first = animation.event.endpoints.get(0);
-        HeldGunDisplays.closed(server.getPlayerList().getPlayer(first.ownerId()), pairId);
+        HeldGunDisplays.closed(server.getPlayerList().getPlayer(first.ownerId()), pairId,
+                animation.event.reason == CloseReason.INTERFERENCE && !first.isPersonalPassage());
         // Stop only the original request. Its continuation can run inline when the ticket is cancelled.
         cancelPreparation.accept(first.ownerId(), pairId);
         animation.resumePreparation();

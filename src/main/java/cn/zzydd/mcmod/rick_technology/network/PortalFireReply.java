@@ -95,10 +95,14 @@ final class PortalFireReply implements Consumer<Boolean>, PortalFire.Opener {
             if (!callback) route.player.displayClientMessage(Component.translatable("message.rick_technology.portal_opened"), true);
             return;
         }
+        if (reason == Reason.INTERFERENCE && !event.handled) {
+            GunScreenPacket.reject(route.player,route.stack,PortalLifecycle.ScreenBlock.JAMMED);
+            HeldGunDisplays.interferenceNotice(route.player);
+            return;
+        }
         if (!event.handled) GunScreenPacket.reject(route.player, route.stack, switch (reason) {
             case NO_POWER -> PortalLifecycle.ScreenBlock.NO_POWER;
             case NO_FLUID -> PortalLifecycle.ScreenBlock.NO_FLUID;
-            case INTERFERENCE -> PortalLifecycle.ScreenBlock.JAMMED;
             default -> PortalLifecycle.ScreenBlock.UNAVAILABLE;
         });
         Component notice = callback ? GunScreenPacket.failureNotice(null) : null;

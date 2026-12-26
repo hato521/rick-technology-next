@@ -1,5 +1,6 @@
 package cn.zzydd.mcmod.rick_technology.client.screen;
 
+import cn.zzydd.mcmod.rick_technology.Diagnostics;
 import cn.zzydd.mcmod.rick_technology.client.waypoint.WaypointColors;
 import cn.zzydd.mcmod.rick_technology.network.WaypointMutationPayload;
 import cn.zzydd.mcmod.rick_technology.network.ModNetworking;
@@ -36,6 +37,7 @@ public final class PortalWaypointEditScreen extends Screen {
     private final UUID history;
     private final boolean destination;
     private Button confirm;
+    private Button locateButton;
     private Button imprint;
     private UUID previewing;
     private int pending;
@@ -44,7 +46,7 @@ public final class PortalWaypointEditScreen extends Screen {
     private EditBox xInput;
     private EditBox yInput;
     private EditBox zInput;
-    private List<ResourceLocation> dimensions = List.of();
+    private final List<ResourceLocation> dimensions = new ArrayList<>();
     private int dimensionIndex;
     private boolean horizontal;
     private int color;
@@ -94,20 +96,29 @@ public final class PortalWaypointEditScreen extends Screen {
         nameInput.setMaxLength(PortalWaypoint.MAX_NAME_LENGTH);
         nameInput.setValue(currentName);
         addRenderableWidget(nameInput);
-        xInput = coordinateBox(columns.x(30), top + 67, currentX);
-        yInput = coordinateBox(columns.x(105), top + 67, currentY);
-        zInput = coordinateBox(columns.x(180), top + 67, currentZ);
+        if (!creating) {
+            var label = Component.translatable("gui.rick_technology.locate_here");
+            // Keep the button between the name label's left edge and the end of the X field.
+            int width = columns.x(30) + columns.span(58) - columns.x(12);
+            if (font.width(label) > width - 6) label = Component.translatable("gui.rick_technology.locate_short");
+            locateButton = addRenderableWidget(GlassControls.button(columns.x(12), top + 50,
+                    width, 17, label, button -> locateHere()));
+            locateButton.setTooltip(Tooltip.create(Component.translatable(GearPreferences.autoSave()
+                    ? "gui.rick_technology.locate_immediate" : "gui.rick_technology.locate_manual")));
+        }
+        int coordinateY = top + (creating ? 67 : 69);
+        xInput = coordinateBox(columns.x(30), coordinateY, currentX);
+        yInput = coordinateBox(columns.x(105), coordinateY, currentY);
+        zInput = coordinateBox(columns.x(180), coordinateY, currentZ);
 
-        ArrayList<ResourceLocation> available = new ArrayList<>();
+        dimensions.clear();
         if (minecraft != null && minecraft.getConnection() != null) {
             minecraft.getConnection().levels().stream().map(key -> key.location())
-                    .sorted(Comparator.comparing(ResourceLocation::toString)).forEach(available::add);
+                    .sorted(Comparator.comparing(ResourceLocation::toString)).forEach(dimensions::add);
         }
-        if (!available.contains(currentDimension)) available.add(currentDimension);
-        dimensions = List.copyOf(available);
-        dimensionIndex = Math.max(0, dimensions.indexOf(currentDimension));
         dimensionButton = addRenderableWidget(GlassControls.button(columns.x(72),top+97,columns.span(174),20,
-                dimensionText(),button->cycle(button,1)));
+                Component.empty(),button->cycle(button,1)));
+        selectDimension(currentDimension);
 
         horizontal = currentHorizontal;
         directionButton = addRenderableWidget(GlassControls.button(columns.x(72),top+123,columns.span(174),20,
@@ -132,6 +143,7 @@ public final class PortalWaypointEditScreen extends Screen {
 
     private void enableEditing(boolean enabled) {
         confirm.active = dimensionButton.active = directionButton.active = colorButton.active = enabled;
+        if (locateButton != null) locateButton.active = enabled;
         if (imprint != null) imprint.active = enabled;
         for (var box : List.of(nameInput,xInput,yInput,zInput)) box.setEditable(enabled);
     }
@@ -184,6 +196,28 @@ public final class PortalWaypointEditScreen extends Screen {
         box.setValue(value);
         addRenderableWidget(box);
         return box;
+    }
+
+    private void selectDimension(ResourceLocation id) {
+        // A saved or newly entered dimension can be absent from the connection's list.
+        if (!dimensions.contains(id)) dimensions.add(id);
+        dimensionIndex = dimensions.indexOf(id);
+        dimensionButton.setMessage(dimensionText());
+    }
+
+    private void locateHere() {
+        var player = minecraft.player;
+        if (player == null || creating || pending != 0 || previewing != null) return;
+        var pos = player.blockPosition();
+        selectDimension(player.level().dimension().location());
+        xInput.setValue(Integer.toString(pos.getX()));
+        yInput.setValue(Integer.toString(pos.getY()));
+        zInput.setValue(Integer.toString(pos.getZ()));
+        feedback = null;
+        // Only update this waypoint. The gun's selected target has its own submission path.
+        boolean autoSave = GearPreferences.autoSave();
+        Diagnostics.debug("event=WAYPOINT_LOCATE_HERE autoSave={}", autoSave);
+        if (autoSave) save();
     }
 
     private Component dimensionText() {
@@ -305,9 +339,10 @@ public final class PortalWaypointEditScreen extends Screen {
         int top = frame.top;
         frame.draw(graphics,font,title);
         graphics.drawString(font, Component.translatable("gui.rick_technology.waypoint_name"), columns.x(12), top + 35, 0xFFB9CED7, false);
-        graphics.drawString(font, "X", columns.x(18), top + 72, 0xFFFFFFFF, false);
-        graphics.drawString(font, "Y", columns.x(93), top + 72, 0xFFFFFFFF, false);
-        graphics.drawString(font, "Z", columns.x(168), top + 72, 0xFFFFFFFF, false);
+        int axisY = xInput.getY() + 5;
+        graphics.drawString(font, "X", columns.x(18), axisY, 0xFFFFFFFF, false);
+        graphics.drawString(font, "Y", columns.x(93), axisY, 0xFFFFFFFF, false);
+        graphics.drawString(font, "Z", columns.x(168), axisY, 0xFFFFFFFF, false);
         graphics.drawString(font, Component.translatable("gui.rick_technology.dimension"), columns.x(12), top + 103, 0xFFB9CED7, false);
         graphics.drawString(font, Component.translatable("gui.rick_technology.waypoint_direction"), columns.x(12), top + 129, 0xFFB9CED7, false);
         graphics.fill(columns.x(14), top + 154, columns.x(27), top + 167, WaypointColors.argb(color));

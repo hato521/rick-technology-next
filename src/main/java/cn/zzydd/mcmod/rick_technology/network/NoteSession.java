@@ -30,7 +30,7 @@ import java.util.UUID;
 
 import static cn.zzydd.mcmod.rick_technology.item.WaypointNoteItem.text;
 
-/** One outstanding paper preview per gun menu, owned and validated on the game thread. */
+/** One outstanding paper preview per gun menu. Direct imprints share the checks and delivery only. */
 public final class NoteSession {
     private record View(UUID ticket, Note note, PortalWaypoint original, ItemFrame frame, UUID revision, byte[] photo) {}
     private View active;
@@ -42,7 +42,7 @@ public final class NoteSession {
         ItemStack source = frame == null ? player.getOffhandItem() : frame.getItem();
         Note note = WaypointNoteItem.read(source);
         if (note == null) { player.displayClientMessage(text("invalid"),true); return; }
-        var access = check(player,menu,note.target().dimension(),WaypointNoteAccess.Action.READ);
+        var access = check(player,menu.hand(),note.target().dimension(),WaypointNoteAccess.Action.READ);
         Component missing = access.missing() ? access.refusal() : null;
         var choice = NoteNames.choose(PortalWaypointStore.get(player),note.name(),note.target(),note.color());
         var view = new View(UUID.randomUUID(),note,null,frame,null,WaypointNoteItem.photo(source));
@@ -58,7 +58,7 @@ public final class NoteSession {
         if (!(player.containerMenu instanceof PortalGunMenu menu)) return;
         View view = menu.notes.active;
         if (view == null) return;
-        var access = check(player,menu,view.note.target().dimension(),WaypointNoteAccess.Action.READ);
+        var access = check(player,menu.hand(),view.note.target().dimension(),WaypointNoteAccess.Action.READ);
         if (!access.missing()) return;
         menu.notes.active = null;
         SnapshotPackets.send(player,new Reply(menu.containerId,view.ticket,false,access.refusal(),"",true));
@@ -88,7 +88,7 @@ public final class NoteSession {
                     player.server.getLevel(ResourceKey.create(Registries.DIMENSION,fields.dimension()))==null)) {
             reject(player,draft,text("invalid")); return;
         }
-        var access = check(player,menu,target.dimension(),WaypointNoteAccess.Action.PRINT);
+        var access = check(player,menu.hand(),target.dimension(),WaypointNoteAccess.Action.PRINT);
         if (access.refusal()!=null) { reject(player,draft,access.refusal()); return; }
         var note = new Note(fields.name().trim(),target,fields.color(),player.getGameProfile().getName(),
                 access.region(),access.label());
@@ -158,9 +158,10 @@ public final class NoteSession {
             String message = request.name().trim();
             if (message.isEmpty()) message = note.name();
             if (!WaypointNoteItem.validName(message)) return error(request,text("invalid"));
-            var permission = check(player,menu,target.dimension(),WaypointNoteAccess.Action.PRINT);
+            var permission = check(player,menu.hand(),target.dimension(),WaypointNoteAccess.Action.PRINT);
             if (permission.refusal() != null) return denied(request,permission);
-            return print(player,request,note.stack(message,view.photo));
+            Component failure = print(player,note.stack(message,view.photo),false);
+            return failure == null ? success(request,text("printed")) : error(request,failure);
         }
 
         if (view.frame != null && !NoteFrames.reachable(player,view.frame)) return error(request,text("changed"));
@@ -169,7 +170,7 @@ public final class NoteSession {
             return error(request,text("changed"));
         boolean select = request.action() == Action.SELECT;
         if (!select && request.action() != Action.SAVE) return error(request,text("invalid"));
-        var access = check(player,menu,target.dimension(),select ? WaypointNoteAccess.Action.SELECT : WaypointNoteAccess.Action.SAVE);
+        var access = check(player,menu.hand(),target.dimension(),select ? WaypointNoteAccess.Action.SELECT : WaypointNoteAccess.Action.SAVE);
         if (access.refusal() != null) return denied(request,access);
         if (select) {
             // 纸条没有原作者的收藏身份。只有明确选址才替换请求；本人原有枪口距离保持原值。
@@ -180,9 +181,9 @@ public final class NoteSession {
         return save(player,menu,request,target);
     }
 
-    private static WaypointNoteAccess check(ServerPlayer player, PortalGunMenu menu, ResourceLocation id,
+    private static WaypointNoteAccess check(ServerPlayer player, InteractionHand hand, ResourceLocation id,
                                              WaypointNoteAccess.Action action) {
-        var check = new WaypointNoteAccess(player,menu.hand(),action,id);
+        var check = new WaypointNoteAccess(player,hand,action,id);
         if (RickTechnologyApi.isExternalDimension(id)) {
             check.reject(text("external"));
             return check;
@@ -199,24 +200,54 @@ public final class NoteSession {
         return null;
     }
 
-    private static Reply print(ServerPlayer player, Request request, ItemStack note) {
+    /**
+     * 服务端主线程的实物拓印入口。调用方（如主附属的量子定位芯片）判定主手工具和地址来源。
+     * 只消耗副手的一张普通纸，无照片，不依赖菜单预览。成功返回 null，失败返回原因并保留纸张。
+     */
+    @javax.annotation.Nullable
+    public static Component printFromOffhand(ServerPlayer player, PortalGunData.Target target, String name, int color) {
+        if (!player.server.isSameThread() || player.isSpectator() || !player.isAlive() || player.isRemoved()
+                || player.containerMenu != player.inventoryMenu) return text("changed");
+        if (!WaypointNoteItem.validName(name) || color < 0 || color >= PortalWaypoint.COLOR_COUNT
+                || !Level.isInSpawnableBounds(new BlockPos(target.x(),target.y(),target.z()))) return text("invalid");
+        ItemStack tool = player.getMainHandItem();
+        var access = check(player,InteractionHand.MAIN_HAND,target.dimension(),WaypointNoteAccess.Action.PRINT);
+        if (access.refusal() != null) return access.refusal();
+        if (player.getMainHandItem() != tool || player.containerMenu != player.inventoryMenu
+                || player.isRemoved() || !player.isAlive() || player.isSpectator()) return text("changed");
+        var note = new Note(name,target,color,player.getGameProfile().getName(),access.region(),access.label());
+        ItemStack paper = note.stack(name);
+        if (WaypointNoteItem.read(paper) == null) return text("invalid");
+        return print(player,paper,true);
+    }
+
+    @javax.annotation.Nullable
+    private static Component print(ServerPlayer player, ItemStack note, boolean offhandOnly) {
         var inv = player.getInventory();
-        int source = -1, destination = inv.getFreeSlot();
-        // 只在确认时看普通背包、快捷栏与副手。优先消耗单张，满包也可原格替换。
-        for (int i = 0; i <= inv.items.size(); i++) {
+        int source = -1;
+        // 菜单印制仍优先找单张。实物拓印只认副手，不替换背包里其他纸张。
+        for (int i = offhandOnly ? inv.items.size() : 0; i <= inv.items.size(); i++) {
             int slot = i == inv.items.size() ? Inventory.SLOT_OFFHAND : i;
             ItemStack stack = inv.getItem(slot);
             if (!stack.is(Items.PAPER) || stack.hasTag()) continue;
-            if (stack.getCount() == 1) { source = destination = slot; break; }
+            if (stack.getCount() == 1) { source = slot; break; }
             if (source < 0) source = slot;
         }
-        if (source < 0) return error(request,text("no_paper"));
-        if (destination < 0) return error(request,text("no_space"));
-        if (source != destination) inv.getItem(source).shrink(1);
+        if (source < 0) return text("no_paper");
+        ItemStack paper = inv.getItem(source);
+        int destination = source;
+        if (paper.getCount() > 1) {
+            int free = inv.getFreeSlot();
+            if (free < 0) return text("no_space");
+            paper.shrink(1);
+            // 直接拓印后副手必须变成纸条，长按或迟到的使用包就不能再扣一张。
+            if (offhandOnly) inv.setItem(free,paper);
+            else destination = free;
+        }
         inv.setItem(destination,note);
         inv.setChanged();
         player.inventoryMenu.broadcastChanges();
-        return success(request,text("printed"));
+        return null;
     }
 
     private static Reply save(ServerPlayer player, PortalGunMenu menu, Request request, PortalGunData.Target target) {

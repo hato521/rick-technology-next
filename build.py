@@ -9,7 +9,7 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_ADDON = Path("toolchain/addon/rick-technology-next-addon")
+DEFAULT_ADDON = ROOT / "toolchain/addon/rick-technology-next-addon"
 
 
 def run_java(arguments, name, work):
@@ -35,7 +35,8 @@ def main():
     args = parser.parse_args()
     addon = args.addon.resolve()
     cache, prepared = addon / ".build-cache", addon / "build"
-    standalone_btc = (ROOT / "Rick_Technology_BTC_开发记录.md").is_file()
+    metadata = ROOT / "src/main/resources/META-INF/mods.toml"
+    standalone_btc = metadata.is_file() and 'modId="rick_technology_btc"' in metadata.read_text(encoding="utf-8")
     building_btc = args.btc or standalone_btc
     project = ROOT / "btc" if args.btc and not standalone_btc else ROOT
     work = project / "build"
@@ -93,7 +94,7 @@ def main():
             named = work / "base-release-named.jar"
             remap(base, named, [prepared / "minecraft-srg.jar", cache / "forge-1.20.1-47.4.0-universal.jar", *deps], False, "map-base-dependency")
         libraries.insert(0, named)
-    name, version = ("rick_technology_btc", "0.0.2beta8") if building_btc else ("rick_technology", "1.0.4beta11")
+    name, version = ("rick_technology_btc", "0.0.2beta8") if building_btc else ("rick_technology", "1.0.4beta12")
     with tempfile.TemporaryDirectory(dir=work, prefix="javac-") as tmp:
         classes = Path(tmp)
         run_java(["com.sun.tools.javac.Main", "--release", "17", "-encoding", "UTF-8", "-proc:none",

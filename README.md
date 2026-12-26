@@ -2,15 +2,12 @@
 
 [简体中文](README.zh-CN.md) · [Downloads](../../releases) · [Companion add-on](https://github.com/hato521/rick-technology-next-addon)
 
-## 1.0.4beta11 · What’s new
+## 1.0.4beta12 source · December 25 revision
 
-Works standalone or with [Next Addon 1.5.4beta15](https://github.com/hato521/rick-technology-next-addon/releases/tag/v1.5.4beta15-no-voice). Match client and server versions. BTC 0.0.2beta8 is optional.
+This branch contains base 1.0.4beta12. It works standalone or with [Next Addon 1.5.4beta17](https://github.com/hato521/rick-technology-next-addon/tree/main). The optional BTC version is 0.0.2beta8. Use the same revision on the client and server. For a ready-to-install JAR, see the separate [published releases](../../releases).
 
-- **Share a waypoint on paper.** Choose Imprint while editing a favorite. One sheet holds the coordinates, a message and an existing snapshot if the location and facing still match. Give it to a friend or put it in an item frame so visitors can save their own copy. The photo stays as printed.
-- **Customize green Portal Guns.** Store shells in a Portal Gun Cabinet, hold a green gun to swap shells or sneak to browse the display. Open it empty-handed to organize the collection. Cabinets can connect and charge guns.
-- **Open a portal underfoot.** Stand and shoot at the floor. If the entrance covers the center of your feet, you cross as soon as it is ready. Sneak while firing to stay put.
-- **Review coordinates before saving.** Turn off automatic coordinate saving in settings to check the new target before confirming it.
-- Added APIs for coordinates, gun appearances and portal access.
+- **Set a saved waypoint to your current location.** While editing a waypoint, choose Locate Here to fill in your position and dimension. The button follows the automatic coordinate-saving setting.
+- **See when a portal is jammed.** When sub-ether interference closes a newly opened portal, the gun display and action bar indicate what happened.
 
 ![A complete green portal captured in Minecraft](cover.png)
 
@@ -29,7 +26,7 @@ Rick Technology Next is an independent, noncommercial fork of [Rick Technology b
 
 ## Requirements
 
-Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install the same 1.0.4beta11 fork build on the client and dedicated server. The companion add-on is optional. Use BTC 0.0.2beta8 if you need the optional integration.
+Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install the same 1.0.4beta12 fork revision on the client and dedicated server. The companion add-on is optional. Use BTC 0.0.2beta8 if you need the optional integration.
 
 This fork retains the existing mod ID for world compatibility. Install only one Rick Technology base JAR in each instance.
 
@@ -43,13 +40,13 @@ This fork retains the existing mod ID for world compatibility. Install only one 
 
 ## Building from source
 
-The [source tree](src/main) matches base 1.0.4beta11.
+The [source tree](src/main) builds base 1.0.4beta12.
 
 Use JDK 17 and Python 3.10 or later. The base and [companion add-on](https://github.com/hato521/rick-technology-next-addon) share a Forge toolchain.
 
 1. Check out the companion under `toolchain/addon/rick-technology-next-addon`. Prepare an installed Forge 47.4.0 server under `toolchain/forge-server` for its patched libraries.
-2. Follow the companion's build instructions with the published 1.0.4beta11 base JAR to prepare the mappings and dependencies.
-3. Run the following command from the base repository with the path to the prepared companion checkout. The result goes into `dist/`.
+2. In the companion checkout, run `python -X utf8 build.py --prepare-toolchain` to prepare the dependencies and mappings.
+3. Run the following command from the base repository with the path to the prepared companion checkout. The result is `dist/rick_technology-1.20.1-1.0.4beta12.jar`.
 
 ```sh
 python -X utf8 build.py --addon /path/to/toolchain/addon/rick-technology-next-addon

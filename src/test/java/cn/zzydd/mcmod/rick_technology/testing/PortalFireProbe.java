@@ -46,6 +46,8 @@ public final class PortalFireProbe {
     private final List<String> notices = new ArrayList<>();
     private final List<PortalFire.Result> results = new ArrayList<>();
     private final Set<UUID> finalized = new HashSet<>();
+    private final Set<UUID> charged = new LinkedHashSet<>();
+    private final Set<UUID> replaced = new HashSet<>();
     private final Object winner = new Object();
     private ServerPlayer owner;
     private ItemStack gun;
@@ -115,7 +117,22 @@ public final class PortalFireProbe {
     @SubscribeEvent public void charge(PortalLifecycle.Charged event) {
         if (event.request.player != owner) return;
         check(event.receipt.fluid()==1 && event.receipt.energy()==TIER.defaultOpenEnergyCost(),"incorrect debit");
+        check(charged.add(event.request.id),"duplicate receipt");
         payments++;
+        balance("debit");
+    }
+    @SubscribeEvent public void closed(PortalLifecycle.Closed event) {
+        if(event.close.reason!=PortalLifecycle.CloseReason.REPLACED)return;
+        var id=event.close.endpoints.get(0).pairId();
+        if(charged.contains(id))check(replaced.add(id),"duplicate replacement");
+    }
+    private void balance(String phase) {
+        // The fourth shot can evict the first unused pair. Its independent refund may
+        // already have settled when the probe next runs, even in the same server tick.
+        int refunds=net.minecraftforge.fml.ModList.get().isLoaded("rick_technology_addon")?replaced.size():0;
+        int net=10-payments+refunds;
+        check(PortalGunData.fluid(gun)==net && PortalGunData.energy(gun)==net*TIER.defaultOpenEnergyCost(),
+            phase+" incorrect balance, paid="+payments+" replaced="+replaced.size()+" refunds="+refunds);
     }
     @SubscribeEvent public void finish(PortalLifecycle.Finished event) {
         if (event.request.player != owner) return;
@@ -187,6 +204,43 @@ public final class PortalFireProbe {
     }
     private void check(boolean ok,String detail) {
         if (!ok) throw new AssertionError(test+" "+detail);
+    }
+
+    private void interference() {
+        test="interference";
+        var world=owner.serverLevel();
+        var pos=new net.minecraft.core.BlockPos(19,80,18);
+        var emitterBlock=cn.zzydd.mcmod.rick_technology.registry.ModBlocks.SUPER_AETHER_EMITTER.get();
+        world.setBlockAndUpdate(pos,emitterBlock.defaultBlockState());
+        var emitter=(cn.zzydd.mcmod.rick_technology.block.entity.SubAetherEmitterBlockEntity)world.getBlockEntity(pos);
+        emitter.receiveEnergy(emitter.energyCost(),false);
+        notices.clear();
+        // The previous green shot was accepted. The first powered tick closes both ends once.
+        cn.zzydd.mcmod.rick_technology.block.entity.SubAetherEmitterBlockEntity.serverTick(
+                world,pos,world.getBlockState(pos),emitter);
+        check(notices.equals(List.of(PREFIX+"interference_blocked")),"late warning "+notices);
+        var hands=(Map<?,?>)ObfuscationReflectionHelper.getPrivateValue(HeldGunDisplays.class,null,"OWNERS");
+        Object state=hands.get(owner);
+        try {
+            var field=state.getClass().getDeclaredField("hands");field.setAccessible(true);
+            Object hand=((Object[])field.get(state))[HAND.ordinal()];
+            var reply=hand.getClass().getDeclaredField("reply");reply.setAccessible(true);
+            check(reply.get(hand)==PortalLifecycle.ScreenBlock.JAMMED,"late JAMMED missing");
+        } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+        var original=gun;
+        for(var item:List.of(ModItems.PROTOTYPE_PORTAL_GUN.get(),ModItems.RICK_PORTAL_GUN.get(),ModItems.EVIL_MORTY_PORTAL_GUN.get())){
+            gun=new ItemStack(item);
+            owner.setItemInHand(HAND,gun);
+            PortalGunData.setEnergy(gun,item.tier().defaultOpenEnergyCost(),item.tier());
+            PortalGunData.setFluid(gun,1,item.tier());
+            PlayerPortalTarget.save(owner,new PortalGunData.Target(2,80,2,world.dimension().location(),false),3);
+            fire("interference_"+item.tier(),true);
+            check(results.size()==before+1 && results.get(before).reason==Reason.INTERFERENCE,"wrong refusal");
+            check(notices.equals(List.of(PREFIX+"interference_blocked")),"wrong notice "+notices);
+            check(PortalGunData.fluid(gun)==1 && PortalGunData.energy(gun)==item.tier().defaultOpenEnergyCost(),"unexpected debit");
+        }
+        owner.setItemInHand(HAND,original);gun=original;
+        System.out.println("INTERFERENCE_PASS late=1 glyph=JAMMED refusals=3");
     }
 
     @SubscribeEvent public void tick(TickEvent.ServerTickEvent event) {
@@ -283,14 +337,24 @@ public final class PortalFireProbe {
                     check(request.source==winner && request.selected.x()==17616 && request.waypoint==null && !request.panel,"cold target source");
                     check(PlayerPortalTarget.saved(owner,gun).equals(warm) &&
                             point.equals(PlayerPortalTarget.waypoint(owner,warm)),"temporary offer changed panel");
-                    check(payments==4 && requests==finalized.size() && PortalGunData.fluid(gun)==6,"cold fee");
+                    check(payments==4 && requests==finalized.size(),"cold fee");
+                    balance("cold result");
+                    stage++;
+                }
+                case 5 -> {
+                    if(replaced.isEmpty())return;
+                    check(replaced.size()==1 && replaced.contains(charged.iterator().next()),"wrong previous pair evicted");
+                    balance("after first replacement");
+                    System.out.println("FIRE_BALANCE_PASS paid="+payments+" replaced="+replaced.size()+" fluid="+PortalGunData.fluid(gun));
                     fire("defer",true); pending();
                     test="delayed_hot";notices.clear();
                     check(next.open(warm,callback)==OpenResult.OPENED,"deferred provider could not open a warm route");
                     callback.accept(false);callback.accept(true);
                     expect(Reason.OPENED,null);
                     check(owner.getCooldowns().isOnCooldown(gun.getItem()) && payments==5
-                            && PortalGunData.fluid(gun)==5 && requests==finalized.size(),"lost hot cooldown or duplicate debit");
+                            && requests==finalized.size(),"lost hot cooldown or duplicate debit");
+                    balance("delayed result");
+                    interference();
                     System.out.println("FIRE_RESULT_PASS cases="+cases+" requested="+requests+" finished="+finalized.size()+" paid="+payments);
                     stage=-1;server.halt(false);
                 }

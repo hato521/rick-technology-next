@@ -14,7 +14,7 @@ logoFile="rick_technology_logo.png"
 modId="rick_technology" #mandatory
 
 # The version number of the mod
-version="1.0.4beta11" #mandatory
+version="1.0.4beta12" #mandatory
 
 # A display name for the mod
 displayName="Rick Technology" #mandatory
